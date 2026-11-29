@@ -1455,7 +1455,8 @@ footer {
    <div class="card" style="margin:0; padding:18px">
     <div class="card-title">EXPORT &amp; ORIENTATION</div>
     <div class="actions" style="margin-top:10px">
-     <button class="primary" onclick="downloadStrip()">DOWNLOAD STRIP &nbsp; ↓</button>
+     <button class="primary" onclick="downloadStrip()">SAVE TO PHOTOS / DOWNLOAD &nbsp; ↓</button>
+     <p class="small-copy" id="downloadStatus" role="status" aria-live="polite">On phones, choose Save Image / Save to Photos in the native share sheet.</p>
      <button class="secondary" onclick="shareStrip()" id="shareBtn">CREATE QR CODE &nbsp; ↗</button>
      <div class="actions-row">
       <button class="secondary" onclick="rotateStrip(90)" id="rotateBtn">↻ ROTATE +90°</button>
@@ -1495,7 +1496,7 @@ footer {
    <img id="guestImage" class="result-image" alt="Your MiniSnap photo strip">
   </div>
   <div class="actions">
-   <a id="guestDownload" class="primary" style="display:block;text-align:center;text-decoration:none" download="MiniSnap-Memory.jpg">DOWNLOAD STRIP &nbsp; ↓</a>
+   <button id="guestDownload" class="primary" onclick="guestDownloadStrip()">SAVE TO PHOTOS / DOWNLOAD &nbsp; ↓</button>
    <button class="secondary" onclick="guestShare()">SHARE PHOTO</button>
   </div>
   <p class="note" id="guestExpiry">Private link expires soon.</p>
@@ -2187,12 +2188,42 @@ async function generateStrip(){
  document.getElementById("resultImage").src=stripData;
 }
 
-function downloadStrip(){
- if(!stripData)return;
+function dataUrlToJpegFile(dataUrl,filename="MiniSnap-Memory.jpg"){
+ const parts=dataUrl.split(",");
+ const mime=(parts[0].match(/data:(.*?);base64/)||[])[1]||"image/jpeg";
+ const binary=atob(parts[1]);
+ const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new File([bytes],filename,{type:mime});
+}
+function fallbackImageDownload(blob,filename="MiniSnap-Memory.jpg"){
+ const url=URL.createObjectURL(blob);
  const a=document.createElement("a");
- a.href=stripData;
- a.download="MiniSnap-Memory.jpg";
- a.click();
+ a.href=url;a.download=filename;a.style.display="none";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function offerImageSave(file,statusEl){
+ if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+  try{
+   await navigator.share({files:[file],title:"My MiniSnap memory"});
+   if(statusEl)statusEl.textContent="Share sheet opened. Choose Save Image / Save to Photos to add it to your gallery.";
+   return;
+  }catch(e){
+   if(e&&e.name==="AbortError"){
+    if(statusEl)statusEl.textContent="Save cancelled. Your strip is still here. Tap again when ready.";
+    return;
+   }
+  }
+ }
+ fallbackImageDownload(file,file.name);
+ if(statusEl)statusEl.textContent="Download started. Your browser may save to Downloads or Files; choose Photos/Gallery if offered.";
+}
+function downloadStrip(){
+ const status=document.getElementById("downloadStatus");
+ if(!stripData){if(status)status.textContent="Your strip is not ready yet. Capture all four photos first.";return;}
+ try{offerImageSave(dataUrlToJpegFile(stripData),status);}
+ catch(e){if(status)status.textContent="Could not prepare the image. Please try again.";console.error("MiniSnap save failed:",e);}
 }
 
 async function edgeRequest(action,{method="GET",body=null,adminKey="",boothToken:token=""}={}){
@@ -2289,20 +2320,30 @@ async function openGuest(token){
  }
 }
 
-async function guestShare(){
+async function guestDownloadStrip(){
  if(!currentGuestImage)return;
+ const status=document.getElementById("guestExpiry");
+ const btn=document.getElementById("guestDownload");
+ btn.disabled=true;status.textContent="Preparing your photo strip…";
  try{
   const response=await fetch(currentGuestImage);
+  if(!response.ok)throw new Error("Photo unavailable");
+  const blob=await response.blob();
+  await offerImageSave(new File([blob],"MiniSnap-Memory.jpg",{type:"image/jpeg"}),status);
+ }catch(e){status.textContent="Could not prepare the image. Please try again or use Share Photo.";console.error("MiniSnap guest save failed:",e);}
+ finally{btn.disabled=false;}
+}
+async function guestShare(){
+ if(!currentGuestImage)return;
+ const status=document.getElementById("guestExpiry");
+ try{
+  const response=await fetch(currentGuestImage);
+  if(!response.ok)throw new Error("Photo unavailable");
   const blob=await response.blob();
   const file=new File([blob],"MiniSnap-Memory.jpg",{type:"image/jpeg"});
-  if(navigator.canShare?.({files:[file]})){
-   await navigator.share({files:[file],title:"My MiniSnap memory"});
-  }else{
-   document.getElementById("guestExpiry").textContent="Use Download your strip, then share the saved image from your gallery.";
-  }
- }catch(e){
-  document.getElementById("guestExpiry").textContent="Download the image first, then share it from your gallery.";
- }
+  if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:"My MiniSnap memory"});
+  else status.textContent="Your browser does not support photo sharing. Use Save to Photos / Download instead.";
+ }catch(e){status.textContent="Could not open photo sharing. Use Save to Photos / Download instead.";}
 }
 
 function openAdmin(){
