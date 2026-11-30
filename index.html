@@ -1274,7 +1274,7 @@ footer {
    <div>
     <div class="card-title">STUDIO OVERVIEW</div>
     <p class="card-copy">
-     Select one of eight custom color lenses and a strip finish, pose with the 5-second viewfinder timer, and scan your private QR code to save directly to your phone.
+     Select one of eight custom color lenses and a strip finish, pose with the 10-second viewfinder timer, and scan your private QR code to save directly to your phone.
     </p>
    </div>
    <div class="home-specs">
@@ -1891,7 +1891,7 @@ async function startSession(){
   for(let i=0;i<4;i++){
    document.getElementById("instruction").textContent="Frame "+(i+1)+" of 4 — hold your pose.";
 
-   for(let n=5;n>=1;n--){
+   for(let n=10;n>=1;n--){
     countdown.style.display="flex";
     countdown.textContent=n;
     countdown.style.animation="none";
