@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#f7f4ee">
 <title>MINISNAP — Studio Edition</title>
-<meta name="minisnap-build" content="2026-11-29-editorial-v5">
+<meta name="minisnap-build" content="2026-11-30-editorial-v6">
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&family=Pinyon+Script&display=swap');
@@ -357,8 +357,20 @@ h1 {
  transform: translateY(-1px);
 }
 
+.secondary.is-active {
+ background: var(--pastel-sky);
+ border: 1.5px solid var(--ink);
+ box-shadow: 2px 2px 0 var(--ink);
+}
+
+.secondary.is-active:hover:not(:disabled) {
+ background: var(--pastel-sky);
+}
+
 .actions { display: grid; gap: 10px; margin-top: 14px; }
 .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.actions-row--transform { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.actions-row--transform #mirrorBtn { grid-column: 1 / -1; }
 
 /* Home Screen */
 .home-hero {
@@ -952,6 +964,7 @@ h1 {
  display: flex;
  align-items: center;
  justify-content: space-between;
+ gap: 8px;
  margin: 14px 2px 8px;
 }
 
@@ -1177,6 +1190,15 @@ footer {
  .result-layout { grid-template-columns: 360px 1fr; }
 }
 
+@media (min-width: 860px) {
+ .actions-row--transform {
+  grid-template-columns: repeat(3, 1fr);
+ }
+ .actions-row--transform #mirrorBtn {
+  grid-column: auto;
+ }
+}
+
 @media (max-width: 520px) {
  body { padding: 14px 12px 44px; }
  .logo { font-size: 20px; }
@@ -1188,7 +1210,7 @@ footer {
  .filter-label { font-size: 14.5px; }
  .filter-label small { font-size: 12px; }
  .strip-preview { width: 66px; height: 152px; }
- .actions-row { grid-template-columns: 1fr; }
+ .actions-row, .actions-row--transform { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 360px) {
@@ -1397,7 +1419,7 @@ footer {
 
     <div class="camera-hud">
      <span class="hud-pill" id="hudFilterLabel">STUDIO CLEAN</span>
-     <span class="hud-pill" id="hudCameraLabel">SELFIE · MIRROR</span>
+     <span class="hud-pill" id="hudCameraLabel">SELFIE · MIRROR · 1×</span>
     </div>
 
     <div class="camera-placeholder" id="placeholder">
@@ -1427,11 +1449,14 @@ footer {
     CAPTURE 4 FRAMES
    </button>
    <div class="actions-row">
+    <button class="secondary" id="zoomBtn" onclick="toggleFrontZoom()" aria-pressed="false" disabled>
+     ◎ &nbsp; 0.5× WIDE: OFF
+    </button>
     <button class="secondary" id="switchBtn" onclick="switchCamera()" disabled>
      ↻ &nbsp; SWITCH CAMERA
     </button>
-    <button class="secondary" onclick="goHome()">CANCEL</button>
    </div>
+   <button class="secondary" onclick="goHome()">CANCEL</button>
   </div>
  </div>
 </section>
@@ -1458,9 +1483,10 @@ footer {
      <button class="primary" onclick="downloadStrip()">SAVE TO PHOTOS / DOWNLOAD &nbsp; ↓</button>
      <p class="small-copy" id="downloadStatus" role="status" aria-live="polite">On phones, choose Save Image / Save to Photos in the native share sheet.</p>
      <button class="secondary" onclick="shareStrip()" id="shareBtn">CREATE QR CODE &nbsp; ↗</button>
-     <div class="actions-row">
+     <div class="actions-row--transform">
       <button class="secondary" onclick="rotateStrip(90)" id="rotateBtn">↻ ROTATE +90°</button>
       <button class="secondary" onclick="rotateStrip(-90)" id="rotateBackBtn">↺ ROTATE -90°</button>
+      <button class="secondary" onclick="mirrorStrip()" id="mirrorBtn" aria-pressed="false">⇄ MIRROR</button>
      </div>
      <div class="actions-row">
       <button class="secondary" onclick="retake()">↻ RETAKE</button>
@@ -1540,11 +1566,14 @@ const cameraBox=document.getElementById("cameraBox");
 const countdown=document.getElementById("countdown");
 const flash=document.getElementById("flash");
 
+const IDENTITY_TRANSFORM={a:1,b:0,c:0,d:1};
 let stream=null;
 let facing="user";
+let frontZoomMode="1x";
+let activeFrontDeviceId="";
 let rawCaptures=[];
 let photos=[];
-let extraRotation=0;
+let userTransform={...IDENTITY_TRANSFORM};
 let filter="none";
 let filterLabel="Studio Clean";
 let theme="pink";
@@ -1556,6 +1585,47 @@ const themes={
  cream:{bg:"#f2eadd",ink:"#504334",accent:"#b39468"},
  dark:{bg:"#29252a",ink:"#fff6f1",accent:"#d5a2ac"}
 };
+
+function multiplyTransform(p,q){
+ return{
+  a:p.a*q.a+p.c*q.b,
+  b:p.b*q.a+p.d*q.b,
+  c:p.a*q.c+p.c*q.d,
+  d:p.b*q.c+p.d*q.d
+ };
+}
+
+function updateMirrorButton(){
+ const btn=document.getElementById("mirrorBtn");
+ if(!btn)return;
+ const det=userTransform.a*userTransform.d-userTransform.b*userTransform.c;
+ const isMirrored=det<0;
+ btn.classList.toggle("is-active",isMirrored);
+ btn.setAttribute("aria-pressed",String(isMirrored));
+ btn.textContent=isMirrored?"⇄ MIRROR: ON":"⇄ MIRROR";
+}
+
+function updateFrontZoomUI(statusSuffix=""){
+ const zoomBtn=document.getElementById("zoomBtn");
+ const hudCamera=document.getElementById("hudCameraLabel");
+ const isSelfie=(facing==="user");
+ const isWide=(frontZoomMode==="0.5x");
+
+ if(!isSelfie){
+  zoomBtn.disabled=true;
+  zoomBtn.classList.remove("is-active");
+  zoomBtn.setAttribute("aria-pressed","false");
+  zoomBtn.innerHTML="◎ &nbsp; 0.5× FRONT ONLY";
+  hudCamera.textContent="REAR CAMERA";
+  return;
+ }
+
+ zoomBtn.disabled=busy||!stream;
+ zoomBtn.classList.toggle("is-active",isWide);
+ zoomBtn.setAttribute("aria-pressed",String(isWide));
+ zoomBtn.innerHTML=isWide?"◎ &nbsp; 0.5× WIDE: ON":"◎ &nbsp; 0.5× WIDE: OFF";
+ hudCamera.textContent="SELFIE · MIRROR · "+(isWide?(statusSuffix||"0.5×"):"1×");
+}
 
 function updateStepper(id){
  const stepper=document.getElementById("stepper");
@@ -1613,6 +1683,7 @@ async function openCamera(){
  document.getElementById("status").textContent="REQUESTING CAMERA";
  document.getElementById("captureBtn").disabled=true;
  document.getElementById("switchBtn").disabled=true;
+ document.getElementById("zoomBtn").disabled=true;
 
  try{
   await startCamera();
@@ -1622,7 +1693,100 @@ async function openCamera(){
  }
 }
 
-async function startCamera(){
+async function findUltraWideFrontDevice(currentDeviceId=""){
+ if(!navigator.mediaDevices?.enumerateDevices)return null;
+ try{
+  const devices=await navigator.mediaDevices.enumerateDevices();
+  const videoInputs=devices.filter(d=>d.kind==="videoinput"&&d.label);
+  return videoInputs.find(d=>{
+   if(d.deviceId===currentDeviceId)return false;
+   const lbl=d.label.toLowerCase();
+   const looksFront=/front|user|selfie|facing front/.test(lbl)||!/back|rear|environment/.test(lbl);
+   const looksWide=/ultra|wide|0\.5/.test(lbl);
+   return looksFront&&looksWide;
+  })||null;
+ }catch(e){
+  return null;
+ }
+}
+
+async function applyFrontZoom(mode,{allowDeviceSwitch=true}={}){
+ if(facing!=="user"||!stream)return;
+ const track=stream.getVideoTracks()[0];
+ if(!track)return;
+
+ const capabilities=track.getCapabilities?.();
+ const settings=track.getSettings?.()||{};
+ const wantWide=(mode==="0.5x");
+
+ // 1. Native hardware zoom constraint (true 0.5x or closest wide < 1x)
+ if(capabilities?.zoom && capabilities.zoom.min<1){
+  try{
+   const targetZoom=wantWide
+    ? Math.max(capabilities.zoom.min,0.5)
+    : Math.min(capabilities.zoom.max,Math.max(capabilities.zoom.min,1));
+   await track.applyConstraints({advanced:[{zoom:targetZoom}]});
+   const actual=track.getSettings?.()?.zoom??targetZoom;
+   const label=Number(actual).toFixed(1).replace(/\.0$/,"")+"×";
+   updateFrontZoomUI(label);
+   document.getElementById("status").textContent=wantWide?("● READY · "+label+" WIDE"):"● READY · 1×";
+   return;
+  }catch(e){
+   console.info("Hardware zoom constraint failed, checking alternate front lenses.",e);
+  }
+ }
+
+ // 2. Separate ultra-wide front camera device (common on multi-lens Android front arrays)
+ if(allowDeviceSwitch){
+  if(wantWide){
+   const wideCam=await findUltraWideFrontDevice(settings.deviceId||"");
+   if(wideCam){
+    activeFrontDeviceId=wideCam.deviceId;
+    await startCamera({deviceIdOverride:wideCam.deviceId});
+    updateFrontZoomUI("0.5×");
+    document.getElementById("status").textContent="● READY · 0.5× WIDE LENS";
+    return;
+   }
+  }else if(activeFrontDeviceId){
+   activeFrontDeviceId="";
+   await startCamera({deviceIdOverride:""});
+   updateFrontZoomUI("1×");
+   document.getElementById("status").textContent="● READY · 1×";
+   return;
+  }
+ }
+
+ // 3. Uncropped full-sensor FOV fallback when hardware lacks < 1x zoom
+ if(wantWide){
+  try{
+   await track.applyConstraints({width:{ideal:2560},height:{ideal:1920}});
+  }catch(e){
+   console.info("Full-sensor resolution constraint not applied.",e);
+  }
+  updateFrontZoomUI("MAX FOV");
+  document.getElementById("status").textContent="● 0.5× NOT EXPOSED · USING MAX FRONT FOV";
+ }else{
+  updateFrontZoomUI("1×");
+  document.getElementById("status").textContent="● READY · 1×";
+ }
+}
+
+async function toggleFrontZoom(){
+ if(busy||facing!=="user"||!stream)return;
+ const nextMode=frontZoomMode==="0.5x"?"1x":"0.5x";
+ frontZoomMode=nextMode;
+ document.getElementById("zoomBtn").disabled=true;
+ try{
+  await applyFrontZoom(nextMode);
+ }catch(e){
+  console.error("Failed to toggle front camera zoom:",e);
+  document.getElementById("status").textContent="ZOOM ADJUSTMENT FAILED";
+ }finally{
+  updateFrontZoomUI();
+ }
+}
+
+async function startCamera({deviceIdOverride=null}={}){
  if(!navigator.mediaDevices?.getUserMedia){
   throw new Error("Secure HTTPS connection required.");
  }
@@ -1632,10 +1796,34 @@ async function startCamera(){
   stream=null;
  }
 
- stream=await navigator.mediaDevices.getUserMedia({
-  audio:false,
-  video:{facingMode:{ideal:facing}}
- });
+ const useWideConstraints=(facing==="user"&&frontZoomMode==="0.5x");
+ let videoConstraints;
+ if(deviceIdOverride){
+  videoConstraints={deviceId:{exact:deviceIdOverride}};
+ }else if(facing==="user"&&activeFrontDeviceId&&frontZoomMode==="0.5x"){
+  videoConstraints={deviceId:{exact:activeFrontDeviceId}};
+ }else{
+  videoConstraints={facingMode:{ideal:facing}};
+ }
+
+ if(useWideConstraints){
+  videoConstraints.width={ideal:2560};
+  videoConstraints.height={ideal:1920};
+ }
+
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({
+   audio:false,
+   video:videoConstraints
+  });
+ }catch(err){
+  // Fallback to simple facingMode if strict wide constraints fail on picky drivers
+  stream=await navigator.mediaDevices.getUserMedia({
+   audio:false,
+   video:{facingMode:{ideal:facing}}
+  });
+  activeFrontDeviceId="";
+ }
 
  video.srcObject=stream;
  await video.play();
@@ -1643,22 +1831,22 @@ async function startCamera(){
  // Selfie mirrors horizontally like a phone camera; rear camera stays untouched.
  const isSelfie=(facing==="user");
  video.classList.toggle("is-selfie",isSelfie);
- document.getElementById("hudCameraLabel").textContent=isSelfie?"SELFIE · MIRROR":"REAR CAMERA";
-
- const track=stream.getVideoTracks()[0];
- try{
-  const capabilities=track.getCapabilities?.();
-  if(capabilities?.zoom && capabilities.zoom.min<=0.5 && capabilities.zoom.max>=0.5){
-   await track.applyConstraints({advanced:[{zoom:0.5}]});
-  }
- }catch(e){
-  console.info("Native camera zoom remains at its default setting.",e);
- }
 
  document.getElementById("placeholder").style.display="none";
- document.getElementById("status").textContent="● READY";
  document.getElementById("captureBtn").disabled=false;
  document.getElementById("switchBtn").disabled=false;
+
+ if(isSelfie){
+  if(frontZoomMode==="0.5x"){
+   await applyFrontZoom("0.5x",{allowDeviceSwitch:deviceIdOverride===null});
+  }else{
+   updateFrontZoomUI("1×");
+   document.getElementById("status").textContent="● READY";
+  }
+ }else{
+  updateFrontZoomUI();
+  document.getElementById("status").textContent="● READY";
+ }
 }
 
 async function switchCamera(){
@@ -1669,6 +1857,7 @@ async function switchCamera(){
   await startCamera();
  }catch(e){
   facing=previous;
+  updateFrontZoomUI();
   document.getElementById("status").textContent="SWITCH FAILED";
  }
 }
@@ -1683,11 +1872,13 @@ async function startSession(){
  busy=true;
  rawCaptures=[];
  photos=[];
- extraRotation=0;
+ userTransform={...IDENTITY_TRANSFORM};
+ updateMirrorButton();
 
  const btn=document.getElementById("captureBtn");
  btn.disabled=true;
  document.getElementById("switchBtn").disabled=true;
+ document.getElementById("zoomBtn").disabled=true;
 
  const grid=document.getElementById("miniGrid");
  grid.innerHTML="";
@@ -1730,19 +1921,25 @@ async function startSession(){
   busy=false;
   btn.disabled=false;
   document.getElementById("switchBtn").disabled=false;
+  updateFrontZoomUI();
   return;
  }
 
  busy=false;
 }
 
-// Preserves 100% of the centered frame at its true rotated aspect ratio — zero cropping or off-center drift.
-function renderCapturedFrame(rawCapture,extraDeg,look){
+// Preserves 100% of the centered frame at any rotation/mirror combo — zero cropping or drift.
+function renderCapturedFrame(rawCapture,transform,look){
  const src=rawCapture.canvas;
- const deg=(rawCapture.baseRotate+extraDeg+3600)%360;
- const quarterTurn=(deg===90||deg===270);
- const orientedW=quarterTurn?src.height:src.width;
- const orientedH=quarterTurn?src.width:src.height;
+ const baseDeg=(rawCapture.baseRotate+3600)%360;
+ const baseQuarterTurn=(baseDeg===90||baseDeg===270);
+ const uprightW=baseQuarterTurn?src.height:src.width;
+ const uprightH=baseQuarterTurn?src.width:src.height;
+
+ const m=transform||IDENTITY_TRANSFORM;
+ const userQuarterTurn=(m.a===0);
+ const orientedW=userQuarterTurn?uprightH:uprightW;
+ const orientedH=userQuarterTurn?uprightW:uprightH;
 
  const maxDim=1040;
  const fitScale=maxDim/Math.max(orientedW,orientedH);
@@ -1758,8 +1955,9 @@ function renderCapturedFrame(rawCapture,extraDeg,look){
 
  ctx.save();
  ctx.translate(outW/2,outH/2);
+ ctx.transform(m.a,m.b,m.c,m.d,0,0);
  if(rawCapture.mirror)ctx.scale(-1,1);
- if(deg!==0)ctx.rotate((deg*Math.PI)/180);
+ if(baseDeg!==0)ctx.rotate((baseDeg*Math.PI)/180);
  ctx.drawImage(src,-drawW/2,-drawH/2,drawW,drawH);
  ctx.restore();
 
@@ -1800,7 +1998,7 @@ function takePhoto(){
  };
  rawCaptures.push(rawCapture);
 
- const data=renderCapturedFrame(rawCapture,extraRotation,filter);
+ const data=renderCapturedFrame(rawCapture,userTransform,filter);
  photos.push(data);
 
  const img=document.createElement("img");
@@ -1822,14 +2020,29 @@ function resetShareUI(){
  document.getElementById("shareExpiry").textContent="Links expire automatically after 24 hours.";
 }
 
+async function applyStripTransform(opMatrix){
+ if(!rawCaptures.length||busy)return;
+ busy=true;
+ try{
+  userTransform=multiplyTransform(opMatrix,userTransform);
+  updateMirrorButton();
+  photos=rawCaptures.map(raw=>renderCapturedFrame(raw,userTransform,filter));
+  const gridImgs=document.getElementById("miniGrid").querySelectorAll("img");
+  photos.forEach((src,i)=>{if(gridImgs[i])gridImgs[i].src=src;});
+  await generateStrip();
+  resetShareUI();
+ }finally{
+  busy=false;
+ }
+}
+
 async function rotateStrip(deltaDeg){
- if(!rawCaptures.length)return;
- extraRotation=(extraRotation+deltaDeg+3600)%360;
- photos=rawCaptures.map(raw=>renderCapturedFrame(raw,extraRotation,filter));
- const gridImgs=document.getElementById("miniGrid").querySelectorAll("img");
- photos.forEach((src,i)=>{if(gridImgs[i])gridImgs[i].src=src;});
- await generateStrip();
- resetShareUI();
+ const op=deltaDeg===90?{a:0,b:1,c:-1,d:0}:{a:0,b:-1,c:1,d:0};
+ await applyStripTransform(op);
+}
+
+async function mirrorStrip(){
+ await applyStripTransform({a:-1,b:0,c:0,d:1});
 }
 
 // High-end Snapchat-inspired multi-stage computational photo filters
@@ -2388,9 +2601,12 @@ function retake(){
  rawCaptures=[];
  photos=[];
  stripData=null;
- extraRotation=0;
+ userTransform={...IDENTITY_TRANSFORM};
+ updateMirrorButton();
  busy=false;
  facing="user";
+ frontZoomMode="1x";
+ activeFrontDeviceId="";
 
  document.getElementById("miniGrid").innerHTML="";
  document.getElementById("miniGrid").style.display="none";
@@ -2407,7 +2623,10 @@ function goHome(){
  rawCaptures=[];
  photos=[];
  stripData=null;
- extraRotation=0;
+ userTransform={...IDENTITY_TRANSFORM};
+ updateMirrorButton();
+ frontZoomMode="1x";
+ activeFrontDeviceId="";
  resetShareUI();
  showScreen("home");
 }
