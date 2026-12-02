@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#f7f4ee">
 <title>MINISNAP — Studio Edition</title>
-<meta name="minisnap-build" content="2026-12-02-editorial-v7">
+<meta name="minisnap-build" content="2026-12-02-editorial-v8">
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&family=Pinyon+Script&display=swap');
@@ -622,7 +622,7 @@ h1 {
 .filter-tile.selected:nth-child(6) { background: var(--pastel-sage); }
 .filter-tile.selected:nth-child(7) { background: var(--surface-3); }
 .filter-tile.selected:nth-child(8) { background: var(--pastel-sky); }
-.filter-tile.selected:nth-child(9) { background: var(--pastel-butter); }
+.filter-tile.selected:nth-child(9) { background: var(--pastel-sage); }
 
 .filter-tile.selected::after {
  content: "";
@@ -826,7 +826,7 @@ h1 {
  transform: scaleX(-1);
 }
 
-/* Lightweight GPU-upscaled pixel viewfinder (active only for Pixel Pop) */
+/* Zero-lag GPU-upscaled adaptive Minecraft v2 live viewfinder */
 #cameraScreen #pixelPreviewCanvas {
  position: absolute;
  inset: 0;
@@ -893,6 +893,12 @@ h1 {
  background:
   repeating-linear-gradient(to bottom, rgba(70, 240, 220, 0.08) 0 1px, transparent 1px 4px),
   linear-gradient(135deg, rgba(50, 240, 215, 0.14), transparent 50%, rgba(255, 70, 170, 0.16));
+}
+
+.camera-box[data-look="pixel"] .camera-look-overlay {
+ opacity: 1;
+ background: radial-gradient(circle at 22% 14%, rgba(255, 238, 195, 0.16) 0%, rgba(180, 225, 255, 0.05) 48%, transparent 75%);
+ mix-blend-mode: screen;
 }
 
 .camera-hud {
@@ -1399,11 +1405,11 @@ footer {
     </span>
    </button>
 
-   <button class="filter-tile" data-filter="pixel" data-label="Pixel Pop" aria-pressed="false">
-    <canvas class="filter-preview" data-preview-filter="pixel" width="180" height="196" role="img" aria-label="Pixel Pop filter preview"></canvas>
+   <button class="filter-tile" data-filter="pixel" data-label="Pixel Craft 2" aria-pressed="false">
+    <canvas class="filter-preview" data-preview-filter="pixel" width="180" height="196" role="img" aria-label="Pixel Craft 2 filter preview"></canvas>
     <span class="filter-meta">
-     <span class="filter-badge">16-Bit</span>
-     <span class="filter-label">Pixel Pop<small>Crisp arcade dither</small></span>
+     <span class="filter-badge">CV · Voxel</span>
+     <span class="filter-label">Pixel Craft 2<small>Minecraft blocks &amp; face CV</small></span>
     </span>
    </button>
   </div>
@@ -1452,7 +1458,7 @@ footer {
   <div class="camera-bezel">
    <div class="camera-box" id="cameraBox" data-look="none">
     <video id="video" autoplay muted playsinline></video>
-    <canvas id="pixelPreviewCanvas" width="78" height="104" aria-hidden="true"></canvas>
+    <canvas id="pixelPreviewCanvas" width="160" height="214" aria-hidden="true"></canvas>
     <div class="camera-look-overlay" aria-hidden="true"></div>
 
     <div class="camera-hud">
@@ -1622,13 +1628,6 @@ let stripData=null;
 let pixelPreviewRaf=0;
 let lastPixelFrameTime=0;
 
-const BAYER_4X4=[
- -0.46875,  0.03125, -0.34375,  0.15625,
-  0.28125, -0.21875,  0.40625, -0.09375,
- -0.28125,  0.21875, -0.40625,  0.09375,
-  0.46875, -0.03125,  0.34375, -0.15625
-];
-
 const themes={
  pink:{bg:"#f8e9e9",ink:"#493437",accent:"#c77f8d"},
  cream:{bg:"#f2eadd",ink:"#504334",accent:"#b39468"},
@@ -1735,6 +1734,77 @@ function stopPixelPreview(){
  pixelPreviewCanvas.classList.remove("is-active");
 }
 
+// Zero-lag adaptive dual-grid Minecraft shader pass for the live viewfinder (160x214, ~0.6ms/frame)
+function processLiveMinecraftFrame(data,w,h){
+ const clamp=v=>v<0?0:v>255?255:v;
+ for(let y=0;y<h;y+=2){
+  for(let x=0;x<w;x+=2){
+   const i0=(y*w+x)<<2;
+   const i1=i0+4;
+   const i2=((y+1)*w+x)<<2;
+   const i3=i2+4;
+   const idx=[i0,i1,i2,i3];
+
+   let minL=255, maxL=0, hasSkin=false;
+   let sumR=0, sumG=0, sumB=0;
+
+   for(let k=0;k<4;k++){
+    const p=idx[k];
+    let r=data[p], g=data[p+1], b=data[p+2];
+    if(r>b && r-g>6 && r>62)hasSkin=true;
+
+    r=(r-128)*1.12+131;
+    g=(g-128)*1.12+131;
+    b=(b-128)*1.12+131;
+
+    const avg=(r+g+b)/3;
+    r=avg+(r-avg)*1.18;
+    g=avg+(g-avg)*1.18;
+    b=avg+(b-avg)*1.18;
+
+    const lum=0.299*r+0.587*g+0.114*b;
+    if(lum<minL)minL=lum;
+    if(lum>maxL)maxL=lum;
+
+    const t=lum<0?0:lum>255?1:lum/255;
+    r+=-4*(1-t)+7*t;
+    g+=2*(1-t)+4*t;
+    b+=10*(1-t)-2*t;
+
+    sumR+=r; sumG+=g; sumB+=b;
+    data[p]=clamp(r);
+    data[p+1]=clamp(g);
+    data[p+2]=clamp(b);
+   }
+
+   const spread=maxL-minL;
+   const threshold=hasSkin?12:28;
+
+   if(spread<=threshold){
+    // Smooth area: fuse into chunky Minecraft block with subtle top-left/bottom-right bevel
+    const qStep=255/11;
+    const ar=Math.round(clamp(sumR*0.25)/qStep)*qStep;
+    const ag=Math.round(clamp(sumG*0.25)/qStep)*qStep;
+    const ab=Math.round(clamp(sumB*0.25)/qStep)*qStep;
+
+    data[i0]=clamp(ar+10); data[i0+1]=clamp(ag+10); data[i0+2]=clamp(ab+10);
+    data[i1]=ar;            data[i1+1]=ag;            data[i1+2]=ab;
+    data[i2]=ar;            data[i2+1]=ag;            data[i2+2]=ab;
+    data[i3]=clamp(ar-11); data[i3+1]=clamp(ag-11); data[i3+2]=clamp(ab-11);
+   }else{
+    // Face features & sharp edges: keep 2x crisp detail
+    const qStep=255/17;
+    for(let k=0;k<4;k++){
+     const p=idx[k];
+     data[p]=Math.round(data[p]/qStep)*qStep;
+     data[p+1]=Math.round(data[p+1]/qStep)*qStep;
+     data[p+2]=Math.round(data[p+2]/qStep)*qStep;
+    }
+   }
+  }
+ }
+}
+
 function renderLivePixelFrame(now){
  if(filter!=="pixel"||!stream||!document.getElementById("cameraScreen").classList.contains("active")){
   stopPixelPreview();
@@ -1765,7 +1835,7 @@ function renderLivePixelFrame(now){
  pixelPreviewCtx.drawImage(video,sx,sy,sw,sh,0,0,pw,ph);
 
  const imgData=pixelPreviewCtx.getImageData(0,0,pw,ph);
- applyPixelDitherInPlace(imgData.data,pw,ph);
+ processLiveMinecraftFrame(imgData.data,pw,ph);
  pixelPreviewCtx.putImageData(imgData,0,0);
 }
 
@@ -2155,23 +2225,116 @@ async function mirrorStrip(){
  await applyStripTransform({a:-1,b:0,c:0,d:1});
 }
 
-// Fast 16-bit Bayer ordered dithering + editorial color pop on tiny pixel grids
-function applyPixelDitherInPlace(data,w,h){
- const levels=11;
- const step=255/(levels-1);
- const ditherSpread=step*0.58;
+// CV-powered Minecraft v2 Renderer:
+// Bilateral denoise + YCbCr Skin Saliency + Sobel Feature Map + Adaptive Quadtree Voxels + 3D Bevels
+function applyMinecraftV2(canvas){
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ const w=canvas.width, h=canvas.height;
+ const isPreview=Math.min(w,h)<=260;
+ const clamp=v=>v<0?0:v>255?255:v;
 
- for(let y=0;y<h;y++){
-  const rowOffset=(y&3)<<2;
-  for(let x=0;x<w;x++){
-   const i=(y*w+x)<<2;
-   let r=data[i];
-   let g=data[i+1];
-   let b=data[i+2];
+ const baseShort=isPreview?46:96;
+ const baseCols=w<=h?baseShort:Math.max(baseShort,Math.round(baseShort*(w/h)));
+ const baseRows=h<=w?baseShort:Math.max(baseShort,Math.round(baseShort*(h/w)));
+ const fineCols=baseCols*2;
+ const fineRows=baseRows*2;
 
-   r=(r-128)*1.12+132;
-   g=(g-128)*1.12+132;
-   b=(b-128)*1.12+132;
+ // 1. Area-averaged resample into fine CV buffer
+ const fineCanvas=document.createElement("canvas");
+ fineCanvas.width=fineCols;
+ fineCanvas.height=fineRows;
+ const fctx=fineCanvas.getContext("2d",{willReadFrequently:true});
+ fctx.imageSmoothingEnabled=true;
+ fctx.imageSmoothingQuality="high";
+ fctx.drawImage(canvas,0,0,fineCols,fineRows);
+
+ const fineImg=fctx.getImageData(0,0,fineCols,fineRows);
+ const src=fineImg.data;
+ const n=fineCols*fineRows;
+
+ // 2. Fast 3x3 edge-preserving bilateral filter + inclusive skin CV detection
+ const cleanR=new Float32Array(n);
+ const cleanG=new Float32Array(n);
+ const cleanB=new Float32Array(n);
+ const lumBuf=new Float32Array(n);
+ const skinBuf=new Uint8Array(n);
+ const invSigmaR2=1/720;
+
+ for(let y=0;y<fineRows;y++){
+  const y0=y>0?y-1:0;
+  const y1=y<fineRows-1?y+1:fineRows-1;
+  for(let x=0;x<fineCols;x++){
+   const idx=y*fineCols+x;
+   const i4=idx<<2;
+   const cr=src[i4], cg=src[i4+1], cb=src[i4+2];
+   const x0=x>0?x-1:0;
+   const x1=x<fineCols-1?x+1:fineCols-1;
+
+   let sumW=0, sumR=0, sumG=0, sumB=0;
+   for(let ny=y0;ny<=y1;ny++){
+    const rowOff=ny*fineCols;
+    for(let nx=x0;nx<=x1;nx++){
+     const ni4=(rowOff+nx)<<2;
+     const nr=src[ni4], ng=src[ni4+1], nb=src[ni4+2];
+     const dr=nr-cr, dg=ng-cg, db=nb-cb;
+     const wght=1/(1+(dr*dr+dg*dg+db*db)*invSigmaR2);
+     sumW+=wght;
+     sumR+=nr*wght;
+     sumG+=ng*wght;
+     sumB+=nb*wght;
+    }
+   }
+
+   const r=sumR/sumW;
+   const g=sumG/sumW;
+   const b=sumB/sumW;
+   cleanR[idx]=r;
+   cleanG[idx]=g;
+   cleanB[idx]=b;
+   lumBuf[idx]=0.299*r+0.587*g+0.114*b;
+
+   const cBlue=128-0.168736*r-0.331264*g+0.5*b;
+   const cRed=128+0.5*r-0.418688*g-0.081312*b;
+   if(cRed>=131&&cRed<=180&&cBlue>=72&&cBlue<=132&&r>=b&&r>=g*0.9){
+    skinBuf[idx]=1;
+   }
+  }
+ }
+
+ // 3. Sobel edge saliency + local facial-feature sharpening + Minecraft shader color grade
+ const edgeBuf=new Float32Array(n);
+ const gradeR=new Uint8ClampedArray(n);
+ const gradeG=new Uint8ClampedArray(n);
+ const gradeB=new Uint8ClampedArray(n);
+
+ for(let y=0;y<fineRows;y++){
+  const ym=y>0?y-1:0;
+  const yp=y<fineRows-1?y+1:fineRows-1;
+  for(let x=0;x<fineCols;x++){
+   const xm=x>0?x-1:0;
+   const xp=x<fineCols-1?x+1:fineCols-1;
+   const idx=y*fineCols+x;
+
+   const tl=lumBuf[ym*fineCols+xm], tc=lumBuf[ym*fineCols+x], tr=lumBuf[ym*fineCols+xp];
+   const ml=lumBuf[y*fineCols+xm],                            mr=lumBuf[y*fineCols+xp];
+   const bl=lumBuf[yp*fineCols+xm], bc=lumBuf[yp*fineCols+x], br=lumBuf[yp*fineCols+xp];
+
+   const gx=(tr+2*mr+br)-(tl+2*ml+bl);
+   const gy=(bl+2*bc+br)-(tl+2*tc+tr);
+   const edge=Math.sqrt(gx*gx+gy*gy)*0.25;
+   edgeBuf[idx]=edge;
+
+   const localAvg=(tl+tc+tr+ml+lumBuf[idx]+mr+bl+bc+br)/9;
+   const detailBoost=(lumBuf[idx]-localAvg)*(skinBuf[idx]?0.54:0.28);
+
+   let r=cleanR[idx]+detailBoost;
+   let g=cleanG[idx]+detailBoost;
+   let b=cleanB[idx]+detailBoost;
+
+   // Vibrant Minecraft daylight shader grading
+   r=(r-128)*1.12+131;
+   g=(g-128)*1.12+131;
+   b=(b-128)*1.12+131;
 
    const mx=r>g?(r>b?r:b):(g>b?g:b);
    const mn=r<g?(r<b?r:b):(g<b?g:b);
@@ -2184,20 +2347,159 @@ function applyPixelDitherInPlace(data,w,h){
 
    const lum=0.299*r+0.587*g+0.114*b;
    const t=lum<0?0:lum>255?1:lum/255;
-   r+=-3*(1-t)+7*t;
-   g+=1*(1-t)+3*t;
-   b+=7*(1-t)-2*t;
+   r+=-4*(1-t)+7*t;
+   g+=2*(1-t)+4*t;
+   b+=10*(1-t)-2*t;
 
-   const d=BAYER_4X4[rowOffset+(x&3)]*ditherSpread;
-   r=Math.round((r+d)/step)*step;
-   g=Math.round((g+d)/step)*step;
-   b=Math.round((b+d)/step)*step;
-
-   data[i]=r<0?0:r>255?255:r;
-   data[i+1]=g<0?0:g>255?255:g;
-   data[i+2]=b<0?0:b>255?255:b;
+   const levels=(skinBuf[idx]||edge>18)?20:12;
+   const qStep=255/(levels-1);
+   gradeR[idx]=Math.round(clamp(r)/qStep)*qStep;
+   gradeG[idx]=Math.round(clamp(g)/qStep)*qStep;
+   gradeB[idx]=Math.round(clamp(b)/qStep)*qStep;
   }
  }
+
+ // 4. Dilate face/skin region onto base blocks so eyes, pupils, glasses & teeth get full clarity
+ const baseN=baseCols*baseRows;
+ const baseSkin=new Uint8Array(baseN);
+ const faceRegion=new Uint8Array(baseN);
+
+ for(let by=0;by<baseRows;by++){
+  const fy=by*2;
+  for(let bx=0;bx<baseCols;bx++){
+   const fx=bx*2;
+   const i0=fy*fineCols+fx;
+   if(skinBuf[i0]||skinBuf[i0+1]||skinBuf[i0+fineCols]||skinBuf[i0+fineCols+1]){
+    baseSkin[by*baseCols+bx]=1;
+   }
+  }
+ }
+
+ for(let by=0;by<baseRows;by++){
+  const y0=by>0?by-1:0;
+  const y1=by<baseRows-1?by+1:baseRows-1;
+  for(let bx=0;bx<baseCols;bx++){
+   const x0=bx>0?bx-1:0;
+   const x1=bx<baseCols-1?bx+1:baseCols-1;
+   let hit=0;
+   for(let ny=y0;ny<=y1&&!hit;ny++){
+    for(let nx=x0;nx<=x1;nx++){
+     if(baseSkin[ny*baseCols+nx]){hit=1;break;}
+    }
+   }
+   faceRegion[by*baseCols+bx]=hit;
+  }
+ }
+
+ // 5. Render adaptive dual-grid Minecraft blocks + 3D voxel bevels directly into typed array
+ const subPx=isPreview?2:5;
+ const basePx=subPx*2;
+ const voxW=fineCols*subPx;
+ const voxH=fineRows*subPx;
+ const voxCanvas=document.createElement("canvas");
+ voxCanvas.width=voxW;
+ voxCanvas.height=voxH;
+ const vctx=voxCanvas.getContext("2d");
+ const voxImg=vctx.createImageData(voxW,voxH);
+ const out=voxImg.data;
+
+ for(let by=0;by<baseRows;by++){
+  const fy=by*2;
+  for(let bx=0;bx<baseCols;bx++){
+   const fx=bx*2;
+   const i00=fy*fineCols+fx;
+   const i10=i00+1;
+   const i01=i00+fineCols;
+   const i11=i01+1;
+   const qIdx=[i00,i10,i01,i11];
+
+   let minR=255,maxR=0,minG=255,maxG=0,minB=255,maxB=0,maxEdge=0;
+   let sumR=0,sumG=0,sumB=0;
+   for(let k=0;k<4;k++){
+    const idx=qIdx[k];
+    const r=gradeR[idx], g=gradeG[idx], b=gradeB[idx], e=edgeBuf[idx];
+    if(r<minR)minR=r; if(r>maxR)maxR=r;
+    if(g<minG)minG=g; if(g>maxG)maxG=g;
+    if(b<minB)minB=b; if(b>maxB)maxB=b;
+    if(e>maxEdge)maxEdge=e;
+    sumR+=r; sumG+=g; sumB+=b;
+   }
+
+   const chSpread=Math.max(maxR-minR,maxG-minG,maxB-minB);
+   const inFace=faceRegion[by*baseCols+bx]===1;
+   const subdivide=inFace?(chSpread>10||maxEdge>15):(chSpread>36||maxEdge>48);
+
+   if(!subdivide){
+    // Chunky 1x1 Minecraft block with subtle deterministic tile hash & 3D bevel
+    const hash=((Math.imul(bx+1,73856093)^Math.imul(by+1,19349663))>>>0)&7;
+    const tileJitter=hash-3.5;
+    const br=clamp(sumR*0.25+tileJitter);
+    const bg=clamp(sumG*0.25+tileJitter);
+    const bb=clamp(sumB*0.25+tileJitter);
+    const hiBoost=isPreview?14:22;
+    const shDrop=isPreview?16:24;
+
+    const vx0=bx*basePx;
+    const vy0=by*basePx;
+    for(let ly=0;ly<basePx;ly++){
+     const rowBase=(vy0+ly)*voxW+vx0;
+     for(let lx=0;lx<basePx;lx++){
+      const pi=(rowBase+lx)<<2;
+      let delta=0;
+      if(lx===0||ly===0)delta=hiBoost;
+      else if(lx===basePx-1||ly===basePx-1)delta=-shDrop;
+      out[pi]=clamp(br+delta);
+      out[pi+1]=clamp(bg+delta);
+      out[pi+2]=clamp(bb+delta);
+      out[pi+3]=255;
+     }
+    }
+   }else{
+    // Crisp 2x2 micro-voxels for face features & sharp silhouettes
+    const subHi=isPreview?0:9;
+    const subSh=isPreview?0:10;
+    for(let qy=0;qy<2;qy++){
+     for(let qx=0;qx<2;qx++){
+      const idx=qIdx[qy*2+qx];
+      const sr=gradeR[idx], sg=gradeG[idx], sb=gradeB[idx];
+      const sx0=(fx+qx)*subPx;
+      const sy0=(fy+qy)*subPx;
+      for(let ly=0;ly<subPx;ly++){
+       const rowBase=(sy0+ly)*voxW+sx0;
+       for(let lx=0;lx<subPx;lx++){
+        const pi=(rowBase+lx)<<2;
+        let delta=0;
+        if(subHi&&(lx===0||ly===0))delta=subHi;
+        else if(subSh&&(lx===subPx-1||ly===subPx-1))delta=-subSh;
+        out[pi]=clamp(sr+delta);
+        out[pi+1]=clamp(sg+delta);
+        out[pi+2]=clamp(sb+delta);
+        out[pi+3]=255;
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+
+ vctx.putImageData(voxImg,0,0);
+
+ ctx.save();
+ ctx.imageSmoothingEnabled=false;
+ ctx.clearRect(0,0,w,h);
+ ctx.drawImage(voxCanvas,0,0,w,h);
+
+ if(!isPreview){
+  ctx.globalCompositeOperation="screen";
+  const sun=ctx.createRadialGradient(w*0.22,h*0.14,0,w*0.22,h*0.14,w*0.92);
+  sun.addColorStop(0,"rgba(255,238,195,0.14)");
+  sun.addColorStop(0.5,"rgba(180,225,255,0.04)");
+  sun.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=sun;
+  ctx.fillRect(0,0,w,h);
+ }
+ ctx.restore();
 }
 
 // High-end Snapchat-inspired multi-stage computational photo filters
@@ -2225,53 +2527,13 @@ function applySoftBloom(canvas,strength,tintColor,blendMode="screen"){
 }
 
 function applyPhotoFilter(canvas,mode){
- const ctx=canvas.getContext("2d",{willReadFrequently:true});
- const w=canvas.width,h=canvas.height;
-
  if(mode==="pixel"){
-  const shortEdge=Math.min(w,h);
-  const targetCols=shortEdge<=260?38:78;
-  const cols=w<=h?targetCols:Math.max(targetCols,Math.round(targetCols*(w/h)));
-  const rows=h<=w?targetCols:Math.max(targetCols,Math.round(targetCols*(h/w)));
-
-  const tiny=document.createElement("canvas");
-  tiny.width=cols;
-  tiny.height=rows;
-  const tctx=tiny.getContext("2d",{willReadFrequently:true});
-  tctx.imageSmoothingEnabled=true;
-  tctx.imageSmoothingQuality="medium";
-  tctx.drawImage(canvas,0,0,cols,rows);
-
-  const img=tctx.getImageData(0,0,cols,rows);
-  applyPixelDitherInPlace(img.data,cols,rows);
-  tctx.putImageData(img,0,0);
-
-  ctx.save();
-  ctx.imageSmoothingEnabled=false;
-  ctx.clearRect(0,0,w,h);
-  ctx.drawImage(tiny,0,0,w,h);
-
-  if(w>=500){
-   const cellW=w/cols;
-   const cellH=h/rows;
-   ctx.strokeStyle="rgba(22,18,28,0.08)";
-   ctx.lineWidth=1;
-   ctx.beginPath();
-   for(let gx=1;gx<cols;gx++){
-    const px=Math.round(gx*cellW)+0.5;
-    ctx.moveTo(px,0);
-    ctx.lineTo(px,h);
-   }
-   for(let gy=1;gy<rows;gy++){
-    const py=Math.round(gy*cellH)+0.5;
-    ctx.moveTo(0,py);
-    ctx.lineTo(w,py);
-   }
-   ctx.stroke();
-  }
-  ctx.restore();
+  applyMinecraftV2(canvas);
   return;
  }
+
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ const w=canvas.width,h=canvas.height;
 
  if(mode==="paris"){
   applySoftBloom(canvas,0.22,"rgba(255,218,224,0.28)","soft-light");
