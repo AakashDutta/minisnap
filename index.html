@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#f7f4ee">
 <title>MINISNAP — Studio Edition</title>
-<meta name="minisnap-build" content="2026-11-30-editorial-v6">
+<meta name="minisnap-build" content="2026-12-02-editorial-v7">
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&family=Pinyon+Script&display=swap');
@@ -622,6 +622,7 @@ h1 {
 .filter-tile.selected:nth-child(6) { background: var(--pastel-sage); }
 .filter-tile.selected:nth-child(7) { background: var(--surface-3); }
 .filter-tile.selected:nth-child(8) { background: var(--pastel-sky); }
+.filter-tile.selected:nth-child(9) { background: var(--pastel-butter); }
 
 .filter-tile.selected::after {
  content: "";
@@ -825,7 +826,32 @@ h1 {
  transform: scaleX(-1);
 }
 
-/* Live Snapchat-inspired CSS previews matching the 8 filters */
+/* Lightweight GPU-upscaled pixel viewfinder (active only for Pixel Pop) */
+#cameraScreen #pixelPreviewCanvas {
+ position: absolute;
+ inset: 0;
+ width: 100%;
+ height: 100%;
+ display: none;
+ object-fit: cover;
+ transform: none;
+ transform-origin: center center;
+ image-rendering: -moz-crisp-edges;
+ image-rendering: crisp-edges;
+ image-rendering: pixelated;
+ z-index: 1;
+ pointer-events: none;
+}
+
+#cameraScreen #pixelPreviewCanvas.is-selfie {
+ transform: scaleX(-1);
+}
+
+.camera-box[data-look="pixel"] #pixelPreviewCanvas.is-active {
+ display: block;
+}
+
+/* Live Snapchat-inspired CSS previews matching the filters */
 .camera-box[data-look="none"] #video   { filter: contrast(1.04) saturate(1.04); }
 .camera-box[data-look="paris"] #video  { filter: brightness(1.08) contrast(0.95) saturate(1.06) sepia(0.06); }
 .camera-box[data-look="golden"] #video { filter: sepia(0.22) saturate(1.3) contrast(1.05) brightness(1.07); }
@@ -1191,6 +1217,9 @@ footer {
 }
 
 @media (min-width: 860px) {
+ .filter-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+ }
  .actions-row--transform {
   grid-template-columns: repeat(3, 1fr);
  }
@@ -1274,11 +1303,11 @@ footer {
    <div>
     <div class="card-title">STUDIO OVERVIEW</div>
     <p class="card-copy">
-     Select one of eight custom color lenses and a strip finish, pose with the 10-second viewfinder timer, and scan your private QR code to save directly to your phone.
+     Select one of nine custom color lenses and a strip finish, pose with the 10-second viewfinder timer, and scan your private QR code to save directly to your phone.
     </p>
    </div>
    <div class="home-specs">
-    <div class="spec-item"><strong>08</strong><span>LENSES</span></div>
+    <div class="spec-item"><strong>09</strong><span>LENSES</span></div>
     <div class="spec-item"><strong>04</strong><span>FRAMES</span></div>
     <div class="spec-item"><strong>24H</strong><span>PRIVATE QR</span></div>
    </div>
@@ -1369,6 +1398,14 @@ footer {
      <span class="filter-label">Neon Signal<small>Edge glow &amp; HUD</small></span>
     </span>
    </button>
+
+   <button class="filter-tile" data-filter="pixel" data-label="Pixel Pop" aria-pressed="false">
+    <canvas class="filter-preview" data-preview-filter="pixel" width="180" height="196" role="img" aria-label="Pixel Pop filter preview"></canvas>
+    <span class="filter-meta">
+     <span class="filter-badge">16-Bit</span>
+     <span class="filter-label">Pixel Pop<small>Crisp arcade dither</small></span>
+    </span>
+   </button>
   </div>
 
   <div class="card-title strip-heading">02 / STRIP FINISH</div>
@@ -1415,6 +1452,7 @@ footer {
   <div class="camera-bezel">
    <div class="camera-box" id="cameraBox" data-look="none">
     <video id="video" autoplay muted playsinline></video>
+    <canvas id="pixelPreviewCanvas" width="78" height="104" aria-hidden="true"></canvas>
     <div class="camera-look-overlay" aria-hidden="true"></div>
 
     <div class="camera-hud">
@@ -1562,6 +1600,8 @@ let currentGuestImage="";
 let boothToken="";
 
 const video=document.getElementById("video");
+const pixelPreviewCanvas=document.getElementById("pixelPreviewCanvas");
+const pixelPreviewCtx=pixelPreviewCanvas.getContext("2d",{willReadFrequently:true});
 const cameraBox=document.getElementById("cameraBox");
 const countdown=document.getElementById("countdown");
 const flash=document.getElementById("flash");
@@ -1579,6 +1619,15 @@ let filterLabel="Studio Clean";
 let theme="pink";
 let busy=false;
 let stripData=null;
+let pixelPreviewRaf=0;
+let lastPixelFrameTime=0;
+
+const BAYER_4X4=[
+ -0.46875,  0.03125, -0.34375,  0.15625,
+  0.28125, -0.21875,  0.40625, -0.09375,
+ -0.28125,  0.21875, -0.40625,  0.09375,
+  0.46875, -0.03125,  0.34375, -0.15625
+];
 
 const themes={
  pink:{bg:"#f8e9e9",ink:"#493437",accent:"#c77f8d"},
@@ -1646,6 +1695,7 @@ function showScreen(id){
  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
  document.getElementById(id).classList.add("active");
  updateStepper(id);
+ syncPixelPreviewLoop();
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -1661,6 +1711,7 @@ document.querySelectorAll("[data-filter]").forEach(btn=>{
   btn.setAttribute("aria-pressed","true");
   cameraBox.dataset.look=filter;
   document.getElementById("hudFilterLabel").textContent=filterLabel.toUpperCase();
+  syncPixelPreviewLoop();
  });
 });
 
@@ -1675,6 +1726,61 @@ document.querySelectorAll("[data-theme]").forEach(btn=>{
   btn.setAttribute("aria-pressed","true");
  });
 });
+
+function stopPixelPreview(){
+ if(pixelPreviewRaf){
+  cancelAnimationFrame(pixelPreviewRaf);
+  pixelPreviewRaf=0;
+ }
+ pixelPreviewCanvas.classList.remove("is-active");
+}
+
+function renderLivePixelFrame(now){
+ if(filter!=="pixel"||!stream||!document.getElementById("cameraScreen").classList.contains("active")){
+  stopPixelPreview();
+  return;
+ }
+ pixelPreviewRaf=requestAnimationFrame(renderLivePixelFrame);
+ if(now-lastPixelFrameTime<32)return;
+ if(video.readyState<2||!video.videoWidth)return;
+ lastPixelFrameTime=now;
+
+ const vw=video.videoWidth;
+ const vh=video.videoHeight;
+ const boxRatio=3/4;
+ const videoRatio=vw/vh;
+ let sx=0, sy=0, sw=vw, sh=vh;
+ if(videoRatio>boxRatio){
+  sw=Math.round(vh*boxRatio);
+  sx=Math.round((vw-sw)/2);
+ }else if(videoRatio<boxRatio){
+  sh=Math.round(vw/boxRatio);
+  sy=Math.round((vh-sh)/2);
+ }
+
+ const pw=pixelPreviewCanvas.width;
+ const ph=pixelPreviewCanvas.height;
+ pixelPreviewCtx.imageSmoothingEnabled=true;
+ pixelPreviewCtx.imageSmoothingQuality="medium";
+ pixelPreviewCtx.drawImage(video,sx,sy,sw,sh,0,0,pw,ph);
+
+ const imgData=pixelPreviewCtx.getImageData(0,0,pw,ph);
+ applyPixelDitherInPlace(imgData.data,pw,ph);
+ pixelPreviewCtx.putImageData(imgData,0,0);
+}
+
+function syncPixelPreviewLoop(){
+ const activeCamera=document.getElementById("cameraScreen").classList.contains("active");
+ if(filter==="pixel"&&stream&&activeCamera){
+  pixelPreviewCanvas.classList.add("is-active");
+  if(!pixelPreviewRaf){
+   lastPixelFrameTime=0;
+   pixelPreviewRaf=requestAnimationFrame(renderLivePixelFrame);
+  }
+ }else{
+  stopPixelPreview();
+ }
+}
 
 async function openCamera(){
  showScreen("cameraScreen");
@@ -1791,6 +1897,7 @@ async function startCamera({deviceIdOverride=null}={}){
   throw new Error("Secure HTTPS connection required.");
  }
 
+ stopPixelPreview();
  if(stream){
   stream.getTracks().forEach(t=>t.stop());
   stream=null;
@@ -1831,6 +1938,7 @@ async function startCamera({deviceIdOverride=null}={}){
  // Selfie mirrors horizontally like a phone camera; rear camera stays untouched.
  const isSelfie=(facing==="user");
  video.classList.toggle("is-selfie",isSelfie);
+ pixelPreviewCanvas.classList.toggle("is-selfie",isSelfie);
 
  document.getElementById("placeholder").style.display="none";
  document.getElementById("captureBtn").disabled=false;
@@ -1847,6 +1955,8 @@ async function startCamera({deviceIdOverride=null}={}){
   updateFrontZoomUI();
   document.getElementById("status").textContent="● READY";
  }
+
+ syncPixelPreviewLoop();
 }
 
 async function switchCamera(){
@@ -2045,6 +2155,51 @@ async function mirrorStrip(){
  await applyStripTransform({a:-1,b:0,c:0,d:1});
 }
 
+// Fast 16-bit Bayer ordered dithering + editorial color pop on tiny pixel grids
+function applyPixelDitherInPlace(data,w,h){
+ const levels=11;
+ const step=255/(levels-1);
+ const ditherSpread=step*0.58;
+
+ for(let y=0;y<h;y++){
+  const rowOffset=(y&3)<<2;
+  for(let x=0;x<w;x++){
+   const i=(y*w+x)<<2;
+   let r=data[i];
+   let g=data[i+1];
+   let b=data[i+2];
+
+   r=(r-128)*1.12+132;
+   g=(g-128)*1.12+132;
+   b=(b-128)*1.12+132;
+
+   const mx=r>g?(r>b?r:b):(g>b?g:b);
+   const mn=r<g?(r<b?r:b):(g<b?g:b);
+   const sat=mx>0?(mx-mn)/mx:0;
+   const vBoost=1+0.24*(1-sat);
+   const avg=(r+g+b)/3;
+   r=avg+(r-avg)*vBoost;
+   g=avg+(g-avg)*vBoost;
+   b=avg+(b-avg)*vBoost;
+
+   const lum=0.299*r+0.587*g+0.114*b;
+   const t=lum<0?0:lum>255?1:lum/255;
+   r+=-3*(1-t)+7*t;
+   g+=1*(1-t)+3*t;
+   b+=7*(1-t)-2*t;
+
+   const d=BAYER_4X4[rowOffset+(x&3)]*ditherSpread;
+   r=Math.round((r+d)/step)*step;
+   g=Math.round((g+d)/step)*step;
+   b=Math.round((b+d)/step)*step;
+
+   data[i]=r<0?0:r>255?255:r;
+   data[i+1]=g<0?0:g>255?255:g;
+   data[i+2]=b<0?0:b>255?255:b;
+  }
+ }
+}
+
 // High-end Snapchat-inspired multi-stage computational photo filters
 function applySoftBloom(canvas,strength,tintColor,blendMode="screen"){
  const w=canvas.width,h=canvas.height;
@@ -2072,6 +2227,51 @@ function applySoftBloom(canvas,strength,tintColor,blendMode="screen"){
 function applyPhotoFilter(canvas,mode){
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
  const w=canvas.width,h=canvas.height;
+
+ if(mode==="pixel"){
+  const shortEdge=Math.min(w,h);
+  const targetCols=shortEdge<=260?38:78;
+  const cols=w<=h?targetCols:Math.max(targetCols,Math.round(targetCols*(w/h)));
+  const rows=h<=w?targetCols:Math.max(targetCols,Math.round(targetCols*(h/w)));
+
+  const tiny=document.createElement("canvas");
+  tiny.width=cols;
+  tiny.height=rows;
+  const tctx=tiny.getContext("2d",{willReadFrequently:true});
+  tctx.imageSmoothingEnabled=true;
+  tctx.imageSmoothingQuality="medium";
+  tctx.drawImage(canvas,0,0,cols,rows);
+
+  const img=tctx.getImageData(0,0,cols,rows);
+  applyPixelDitherInPlace(img.data,cols,rows);
+  tctx.putImageData(img,0,0);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(tiny,0,0,w,h);
+
+  if(w>=500){
+   const cellW=w/cols;
+   const cellH=h/rows;
+   ctx.strokeStyle="rgba(22,18,28,0.08)";
+   ctx.lineWidth=1;
+   ctx.beginPath();
+   for(let gx=1;gx<cols;gx++){
+    const px=Math.round(gx*cellW)+0.5;
+    ctx.moveTo(px,0);
+    ctx.lineTo(px,h);
+   }
+   for(let gy=1;gy<rows;gy++){
+    const py=Math.round(gy*cellH)+0.5;
+    ctx.moveTo(0,py);
+    ctx.lineTo(w,py);
+   }
+   ctx.stroke();
+  }
+  ctx.restore();
+  return;
+ }
 
  if(mode==="paris"){
   applySoftBloom(canvas,0.22,"rgba(255,218,224,0.28)","soft-light");
@@ -2284,12 +2484,14 @@ function renderFilterPreviews(){
 }
 
 function stopCamera(){
+ stopPixelPreview();
  if(stream){
   stream.getTracks().forEach(t=>t.stop());
   stream=null;
  }
  video.srcObject=null;
  video.classList.remove("is-selfie");
+ pixelPreviewCanvas.classList.remove("is-selfie");
  document.getElementById("placeholder").style.display="flex";
 }
 
