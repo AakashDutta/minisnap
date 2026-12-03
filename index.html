@@ -2405,8 +2405,6 @@ async function captureCrispSourceFrame(){
    }
    const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
    bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=hiCropW; bsh=hiCropH;
-   const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
-   bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=hiCropW; bsh=hiCropH;
    if(bsw>sw){
     const hiCanvas=document.createElement("canvas");
     hiCanvas.width=bsw;
