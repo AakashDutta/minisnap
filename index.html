@@ -2054,6 +2054,9 @@ function updateRearZoomUI(){
  const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
  sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
 
+ const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
+ sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
+
  const track=stream?.getVideoTracks?.()[0];
  const zoom=track?.getCapabilities?.()?.zoom;
  if(facing!=="environment"||!zoom||!Number.isFinite(zoom.max)||zoom.max<=zoom.min){control.hidden=true;range.disabled=true;return;}
@@ -2305,7 +2308,6 @@ async function startSession(){
  const btn=document.getElementById("captureBtn");
  btn.disabled=true;
  document.getElementById("switchBtn").disabled=true;
- document.getElementById("zoomBtn").disabled=true;
  document.getElementById("cameraMirrorBtn").disabled=true;
 
  const grid=document.getElementById("miniGrid");
