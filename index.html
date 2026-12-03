@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#f7f4ee">
 <title>MINISNAP — Studio Edition</title>
-<meta name="minisnap-build" content="2026-12-02-editorial-v8">
+<meta name="minisnap-build" content="2026-12-03-editorial-v9">
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&family=Pinyon+Script&display=swap');
@@ -808,7 +808,7 @@ h1 {
  isolation: isolate;
 }
 
-/* Native <video>: upright, crisp, mirrored ONLY in selfie mode */
+/* Native <video>: upright, crisp, mirrored ONLY when front mirror toggle is active */
 #cameraScreen #video {
  position: absolute;
  inset: 0;
@@ -1463,7 +1463,7 @@ footer {
 
     <div class="camera-hud">
      <span class="hud-pill" id="hudFilterLabel">STUDIO CLEAN</span>
-     <span class="hud-pill" id="hudCameraLabel">SELFIE · MIRROR · 1×</span>
+     <span class="hud-pill" id="hudCameraLabel">SELFIE · STRAIGHT · 1×</span>
     </div>
 
     <div class="camera-placeholder" id="placeholder">
@@ -1496,11 +1496,16 @@ footer {
     <button class="secondary" id="zoomBtn" onclick="toggleFrontZoom()" aria-pressed="false" disabled>
      ◎ &nbsp; 0.5× WIDE: OFF
     </button>
+    <button class="secondary" id="cameraMirrorBtn" onclick="toggleCameraMirror()" aria-pressed="false" disabled>
+     ⇄ &nbsp; MIRROR: OFF
+    </button>
+   </div>
+   <div class="actions-row">
     <button class="secondary" id="switchBtn" onclick="switchCamera()" disabled>
      ↻ &nbsp; SWITCH CAMERA
     </button>
+    <button class="secondary" onclick="goHome()">CANCEL</button>
    </div>
-   <button class="secondary" onclick="goHome()">CANCEL</button>
   </div>
  </div>
 </section>
@@ -1616,6 +1621,8 @@ const IDENTITY_TRANSFORM={a:1,b:0,c:0,d:1};
 let stream=null;
 let facing="user";
 let frontZoomMode="1x";
+let frontZoomLabel="1×";
+let frontMirror=false;
 let activeFrontDeviceId="";
 let rawCaptures=[];
 let photos=[];
@@ -1653,18 +1660,64 @@ function updateMirrorButton(){
  btn.textContent=isMirrored?"⇄ MIRROR: ON":"⇄ MIRROR";
 }
 
+function updateCameraHud(){
+ const hudCamera=document.getElementById("hudCameraLabel");
+ if(!hudCamera)return;
+ if(facing!=="user"){
+  hudCamera.textContent="REAR CAMERA";
+  return;
+ }
+ const mirrorTag=frontMirror?"MIRROR":"STRAIGHT";
+ const zoomTag=frontZoomMode==="0.5x"?(frontZoomLabel||"0.5×"):"1×";
+ hudCamera.textContent="SELFIE · "+mirrorTag+" · "+zoomTag;
+}
+
+function applyLiveMirrorState(){
+ const mirrorPreview=(facing==="user"&&frontMirror);
+ video.classList.toggle("is-selfie",mirrorPreview);
+ pixelPreviewCanvas.classList.toggle("is-selfie",mirrorPreview);
+}
+
+function updateCameraMirrorUI(){
+ const mirrorBtn=document.getElementById("cameraMirrorBtn");
+ if(!mirrorBtn)return;
+ const isSelfie=(facing==="user");
+ if(!isSelfie){
+  mirrorBtn.disabled=true;
+  mirrorBtn.classList.remove("is-active");
+  mirrorBtn.setAttribute("aria-pressed","false");
+  mirrorBtn.innerHTML="⇄ &nbsp; MIRROR: FRONT ONLY";
+  updateCameraHud();
+  return;
+ }
+ mirrorBtn.disabled=busy||!stream;
+ mirrorBtn.classList.toggle("is-active",frontMirror);
+ mirrorBtn.setAttribute("aria-pressed",String(frontMirror));
+ mirrorBtn.innerHTML=frontMirror?"⇄ &nbsp; MIRROR: ON":"⇄ &nbsp; MIRROR: OFF";
+ updateCameraHud();
+}
+
+function toggleCameraMirror(){
+ if(busy||facing!=="user"||!stream)return;
+ frontMirror=!frontMirror;
+ applyLiveMirrorState();
+ updateCameraMirrorUI();
+ document.getElementById("status").textContent=frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT";
+}
+
 function updateFrontZoomUI(statusSuffix=""){
  const zoomBtn=document.getElementById("zoomBtn");
- const hudCamera=document.getElementById("hudCameraLabel");
  const isSelfie=(facing==="user");
  const isWide=(frontZoomMode==="0.5x");
+ if(statusSuffix)frontZoomLabel=statusSuffix;
+ else if(!isWide)frontZoomLabel="1×";
 
  if(!isSelfie){
   zoomBtn.disabled=true;
   zoomBtn.classList.remove("is-active");
   zoomBtn.setAttribute("aria-pressed","false");
   zoomBtn.innerHTML="◎ &nbsp; 0.5× FRONT ONLY";
-  hudCamera.textContent="REAR CAMERA";
+  updateCameraHud();
   return;
  }
 
@@ -1672,7 +1725,7 @@ function updateFrontZoomUI(statusSuffix=""){
  zoomBtn.classList.toggle("is-active",isWide);
  zoomBtn.setAttribute("aria-pressed",String(isWide));
  zoomBtn.innerHTML=isWide?"◎ &nbsp; 0.5× WIDE: ON":"◎ &nbsp; 0.5× WIDE: OFF";
- hudCamera.textContent="SELFIE · MIRROR · "+(isWide?(statusSuffix||"0.5×"):"1×");
+ updateCameraHud();
 }
 
 function updateStepper(id){
@@ -1860,6 +1913,7 @@ async function openCamera(){
  document.getElementById("captureBtn").disabled=true;
  document.getElementById("switchBtn").disabled=true;
  document.getElementById("zoomBtn").disabled=true;
+ document.getElementById("cameraMirrorBtn").disabled=true;
 
  try{
   await startCamera();
@@ -2005,10 +2059,10 @@ async function startCamera({deviceIdOverride=null}={}){
  video.srcObject=stream;
  await video.play();
 
- // Selfie mirrors horizontally like a phone camera; rear camera stays untouched.
+ // Front camera defaults to re-mirrored/straight text so text reads normally;
+ // toggleable live via frontMirror. Rear camera stays untouched.
  const isSelfie=(facing==="user");
- video.classList.toggle("is-selfie",isSelfie);
- pixelPreviewCanvas.classList.toggle("is-selfie",isSelfie);
+ applyLiveMirrorState();
 
  document.getElementById("placeholder").style.display="none";
  document.getElementById("captureBtn").disabled=false;
@@ -2019,12 +2073,13 @@ async function startCamera({deviceIdOverride=null}={}){
    await applyFrontZoom("0.5x",{allowDeviceSwitch:deviceIdOverride===null});
   }else{
    updateFrontZoomUI("1×");
-   document.getElementById("status").textContent="● READY";
+   document.getElementById("status").textContent=frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT";
   }
  }else{
   updateFrontZoomUI();
   document.getElementById("status").textContent="● READY";
  }
+ updateCameraMirrorUI();
 
  syncPixelPreviewLoop();
 }
@@ -2037,7 +2092,9 @@ async function switchCamera(){
   await startCamera();
  }catch(e){
   facing=previous;
+  applyLiveMirrorState();
   updateFrontZoomUI();
+  updateCameraMirrorUI();
   document.getElementById("status").textContent="SWITCH FAILED";
  }
 }
@@ -2059,6 +2116,7 @@ async function startSession(){
  btn.disabled=true;
  document.getElementById("switchBtn").disabled=true;
  document.getElementById("zoomBtn").disabled=true;
+ document.getElementById("cameraMirrorBtn").disabled=true;
 
  const grid=document.getElementById("miniGrid");
  grid.innerHTML="";
@@ -2102,6 +2160,7 @@ async function startSession(){
   btn.disabled=false;
   document.getElementById("switchBtn").disabled=false;
   updateFrontZoomUI();
+  updateCameraMirrorUI();
   return;
  }
 
@@ -2173,7 +2232,7 @@ function takePhoto(){
 
  const rawCapture={
   canvas:rawCanvas,
-  mirror:(facing==="user"),
+  mirror:(facing==="user"&&frontMirror),
   baseRotate
  };
  rawCaptures.push(rawCapture);
@@ -3070,6 +3129,8 @@ function retake(){
  busy=false;
  facing="user";
  frontZoomMode="1x";
+ frontZoomLabel="1×";
+ frontMirror=false;
  activeFrontDeviceId="";
 
  document.getElementById("miniGrid").innerHTML="";
@@ -3090,6 +3151,8 @@ function goHome(){
  userTransform={...IDENTITY_TRANSFORM};
  updateMirrorButton();
  frontZoomMode="1x";
+ frontZoomLabel="1×";
+ frontMirror=false;
  activeFrontDeviceId="";
  resetShareUI();
  showScreen("home");
