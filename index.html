@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#f7f4ee">
 <title>MINISNAP — Studio Edition</title>
-<meta name="minisnap-build" content="2026-12-03-editorial-v12-native1to1">
+<meta name="minisnap-build" content="2026-12-03-editorial-v10-hd">
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&family=Pinyon+Script&display=swap');
@@ -37,7 +37,6 @@
  --radius-lg: 14px;
  --radius-md: 10px;
  --radius-sm: 6px;
- --frame-aspect: 4 / 3;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -698,72 +697,6 @@ h1 {
  border-top: 1px solid var(--line-strong);
 }
 
-.strip-layout-options {
- display: grid;
- grid-template-columns: repeat(2, minmax(0, 1fr));
- gap: 10px;
- margin-top: 12px;
- margin-bottom: 24px;
-}
-
-.strip-layout-btn {
- display: flex;
- align-items: center;
- gap: 14px;
- padding: 14px 12px;
- text-align: left;
- border: 1px solid var(--line);
- border-radius: var(--radius-lg);
- background: var(--surface-2);
- color: var(--ink);
- transition: all 0.18s ease;
-}
-
-.strip-layout-btn:hover {
- background: var(--pastel-butter);
- border-color: var(--line-strong);
- transform: translateY(-1px);
-}
-
-.strip-layout-btn.selected {
- background: var(--pastel-sky);
- border: 1.5px solid var(--ink);
- box-shadow: 3px 3px 0 var(--ink);
-}
-
-.layout-icon {
- flex: 0 0 46px;
- height: 64px;
- padding: 5px;
- border: 1px solid var(--ink);
- border-radius: 4px;
- background: var(--surface);
- display: grid;
- gap: 3px;
-}
-
-.layout-icon--strip {
- grid-template-columns: 1fr;
- grid-template-rows: repeat(4, 1fr);
-}
-
-.layout-icon--grid {
- width: 52px;
- flex-basis: 52px;
- grid-template-columns: 1fr 1fr;
- grid-template-rows: 1fr 1fr;
-}
-
-.layout-icon span {
- background: var(--pastel-blush);
- border: 1px solid var(--line-strong);
- border-radius: 1.5px;
-}
-
-.layout-icon--grid span {
- background: var(--pastel-sage);
-}
-
 .strip-style-options {
  display: grid;
  grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -862,7 +795,7 @@ h1 {
 
 /* Camera Viewfinder */
 .camera-stage {
- max-width: 560px;
+ max-width: 480px;
  margin: 14px auto 0;
 }
 
@@ -876,30 +809,32 @@ h1 {
 
 .camera-box {
  width: 100%;
- aspect-ratio: var(--frame-aspect, 4 / 3);
+ aspect-ratio: 3 / 4;
  border-radius: 14px;
  border: 1px solid var(--line-strong);
  background: #1c1917;
  overflow: hidden;
  position: relative;
  isolation: isolate;
+ --frame-crop-zoom: 1;
 }
 
-/* Native <video>: 100% uncropped native camera pixels, upright, mirrored ONLY when front mirror toggle is active */
+/* Native <video>: upright, crisp, mirrored ONLY when front mirror toggle is active */
 #cameraScreen #video {
  position: absolute;
  inset: 0;
  width: 100%;
  height: 100%;
- object-fit: contain;
+ object-fit: cover;
  display: block;
+ transform: scale(var(--frame-crop-zoom,1));
  transform-origin: center center;
  transition: filter 0.25s ease;
  z-index: 1;
 }
 
 #cameraScreen #video.is-selfie {
- transform: scaleX(-1);
+ transform: scale(var(--frame-crop-zoom,1)) scaleX(-1);
 }
 
 /* Zero-lag GPU-upscaled adaptive Minecraft v2 live viewfinder */
@@ -909,7 +844,8 @@ h1 {
  width: 100%;
  height: 100%;
  display: none;
- object-fit: contain;
+ object-fit: cover;
+ transform: scale(var(--frame-crop-zoom,1));
  transform-origin: center center;
  image-rendering: -moz-crisp-edges;
  image-rendering: crisp-edges;
@@ -919,22 +855,22 @@ h1 {
 }
 
 #cameraScreen #pixelPreviewCanvas.is-selfie {
- transform: scaleX(-1);
+ transform: scale(var(--frame-crop-zoom,1)) scaleX(-1);
 }
 
 .camera-box[data-look="pixel"] #pixelPreviewCanvas.is-active {
  display: block;
 }
 
-/* Live CSS previews matching the filters */
-.camera-box[data-look="none"] #video   { filter: none; }
-.camera-box[data-look="paris"] #video  { filter: brightness(1.04) contrast(1.01) saturate(1.05) sepia(0.04); }
-.camera-box[data-look="golden"] #video { filter: sepia(0.18) saturate(1.26) contrast(1.06) brightness(1.05); }
-.camera-box[data-look="y2k"] #video    { filter: contrast(1.22) saturate(1.16) brightness(1.04); }
-.camera-box[data-look="rio"] #video    { filter: saturate(1.32) contrast(1.14) hue-rotate(-6deg); }
-.camera-box[data-look="prism"] #video  { filter: contrast(1.12) saturate(1.2) brightness(1.04); }
-.camera-box[data-look="noir"] #video   { filter: grayscale(1) contrast(1.28) brightness(1.03); }
-.camera-box[data-look="cyber"] #video  { filter: contrast(1.24) saturate(1.34) hue-rotate(12deg); }
+/* Live Snapchat-inspired CSS previews matching the filters */
+.camera-box[data-look="none"] #video   { filter: contrast(1.04) saturate(1.04); }
+.camera-box[data-look="paris"] #video  { filter: brightness(1.05) contrast(1.00) saturate(1.06) sepia(0.04); }
+.camera-box[data-look="golden"] #video { filter: sepia(0.20) saturate(1.28) contrast(1.06) brightness(1.06); }
+.camera-box[data-look="y2k"] #video    { filter: contrast(1.24) saturate(1.16) brightness(1.04); }
+.camera-box[data-look="rio"] #video    { filter: saturate(1.34) contrast(1.14) hue-rotate(-6deg); }
+.camera-box[data-look="prism"] #video  { filter: contrast(1.12) saturate(1.22) brightness(1.05); }
+.camera-box[data-look="noir"] #video   { filter: grayscale(1) contrast(1.3) brightness(1.03); }
+.camera-box[data-look="cyber"] #video  { filter: contrast(1.26) saturate(1.36) hue-rotate(12deg); }
 
 .camera-look-overlay {
  position: absolute;
@@ -953,7 +889,7 @@ h1 {
 
 .camera-box[data-look="golden"] .camera-look-overlay {
  opacity: 1;
- background: radial-gradient(circle at 86% 14%, rgba(255, 210, 122, 0.36) 0%, rgba(255, 162, 88, 0.12) 40%, transparent 72%);
+ background: radial-gradient(circle at 86% 14%, rgba(255, 210, 122, 0.36) 0%, rgba(255, 162, 88, 0.14) 40%, transparent 72%);
  mix-blend-mode: screen;
 }
 
@@ -1107,7 +1043,7 @@ h1 {
 
 .preview-grid img {
  width: 100%;
- aspect-ratio: var(--frame-aspect, 4 / 3);
+ aspect-ratio: 3 / 4;
  object-fit: cover;
  border-radius: 8px;
  border: 1px solid var(--line-strong);
@@ -1153,12 +1089,8 @@ h1 {
 .result-tape-wrap {
  position: relative;
  display: inline-block;
- max-width: 340px;
+ max-width: 320px;
  width: 100%;
-}
-
-.result-tape-wrap.is-grid {
- max-width: 420px;
 }
 
 .result-tape-wrap::before,
@@ -1188,6 +1120,7 @@ h1 {
 .result-image {
  display: block;
  width: 100%;
+ max-width: 320px;
  height: auto;
  margin: 0 auto;
  border-radius: 4px;
@@ -1233,7 +1166,7 @@ h1 {
 
 .lightbox-bar {
  width: 100%;
- max-width: 760px;
+ max-width: 640px;
  display: flex;
  justify-content: space-between;
  align-items: center;
@@ -1268,7 +1201,7 @@ h1 {
 }
 
 .lightbox-img {
- width: min(760px, 100%);
+ width: min(560px, 100%);
  height: auto;
  border-radius: 6px;
  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
@@ -1379,7 +1312,7 @@ footer {
  .home-cta-row .note {
   text-align: right;
  }
- .result-layout { grid-template-columns: 400px 1fr; }
+ .result-layout { grid-template-columns: 360px 1fr; }
 }
 
 @media (min-width: 860px) {
@@ -1404,7 +1337,6 @@ footer {
  .filter-preview { flex-basis: 52px; width: 52px; height: 60px; }
  .filter-label { font-size: 14.5px; }
  .filter-label small { font-size: 12px; }
- .strip-layout-options { grid-template-columns: 1fr; }
  .strip-preview { width: 66px; height: 152px; }
  .actions-row, .actions-row--transform { grid-template-columns: 1fr; }
 }
@@ -1470,7 +1402,7 @@ footer {
    <div>
     <div class="card-title">STUDIO OVERVIEW</div>
     <p class="card-copy">
-     Select one of nine custom color lenses, strip layout, and paper finish, pose with the viewfinder timer, and scan your private QR code to save directly to your phone.
+     Select one of nine custom color lenses and a strip finish, pose with the 10-second viewfinder timer, and scan your private QR code to save directly to your phone.
     </p>
    </div>
    <div class="home-specs">
@@ -1494,19 +1426,19 @@ footer {
  <div class="section-heading">
   <div class="eyebrow">01 / CONFIGURE</div>
   <h1>Pick your <span class="script-accent">Look.</span></h1>
-  <p>Select a camera lens, strip layout, and paper finish.</p>
+  <p>Select a camera lens and paper strip finish.</p>
  </div>
 
  <div class="card">
   <div class="card-title">01 / CAMERA LENS</div>
-  <p class="filter-intro">Real-time viewfinder grading with exact 1:1 native camera pixels.</p>
+  <p class="filter-intro">Real-time viewfinder grading paired with studio post-processing.</p>
 
   <div class="filter-options">
    <button class="filter-tile selected" data-filter="none" data-label="Studio Clean" aria-pressed="true">
     <canvas class="filter-preview" data-preview-filter="none" width="180" height="196" role="img" aria-label="Studio Clean filter preview"></canvas>
     <span class="filter-meta">
-     <span class="filter-badge">Natural · 1:1</span>
-     <span class="filter-label">Studio Clean<small>Exact camera pixels</small></span>
+     <span class="filter-badge">Natural</span>
+     <span class="filter-label">Studio Clean<small>Crisp skin &amp; clarity</small></span>
     </span>
    </button>
 
@@ -1575,26 +1507,7 @@ footer {
    </button>
   </div>
 
-  <div class="card-title strip-heading">02 / STRIP LAYOUT</div>
-  <p class="filter-intro">Both layouts keep your exact uncropped camera pixels at 1:1 native resolution.</p>
-  <div class="strip-layout-options">
-   <button class="strip-layout-btn selected" data-layout="strip" aria-pressed="true">
-    <span class="layout-icon layout-icon--strip" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-    <span class="filter-meta">
-     <span class="filter-badge">1:1 Native</span>
-     <span class="filter-label">1×4 Classic Strip<small>Traditional vertical booth strip</small></span>
-    </span>
-   </button>
-   <button class="strip-layout-btn" data-layout="grid" aria-pressed="false">
-    <span class="layout-icon layout-icon--grid" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-    <span class="filter-meta">
-     <span class="filter-badge">Best Mobile Share</span>
-     <span class="filter-label">2×2 Studio Card<small>Compact 2×2 grid · never compressed</small></span>
-    </span>
-   </button>
-  </div>
-
-  <div class="card-title strip-heading">03 / STRIP FINISH</div>
+  <div class="card-title strip-heading">02 / STRIP FINISH</div>
   <p class="filter-intro">Choose the border paper tone for your final 4-frame strip.</p>
   <div class="strip-style-options">
    <button class="strip-style selected" data-theme="pink" aria-pressed="true">
@@ -1634,16 +1547,16 @@ footer {
   <p id="instruction">Find your pose. First frame up next.</p>
  </div>
 
- <div class="camera-stage" id="cameraStage">
+ <div class="camera-stage">
   <div class="camera-bezel">
    <div class="camera-box" id="cameraBox" data-look="none">
     <video id="video" autoplay muted playsinline></video>
-    <canvas id="pixelPreviewCanvas" width="214" height="160" aria-hidden="true"></canvas>
+    <canvas id="pixelPreviewCanvas" width="160" height="214" aria-hidden="true"></canvas>
     <div class="camera-look-overlay" aria-hidden="true"></div>
 
     <div class="camera-hud">
      <span class="hud-pill" id="hudFilterLabel">STUDIO CLEAN</span>
-     <span class="hud-pill" id="hudCameraLabel">SELFIE · STRAIGHT</span>
+     <span class="hud-pill" id="hudCameraLabel">SELFIE · STRAIGHT · 1×</span>
     </div>
 
     <div class="camera-placeholder" id="placeholder">
@@ -1660,6 +1573,11 @@ footer {
   <div class="status-row">
    <span class="status" id="status">CONNECTING</span>
    <span class="status" id="captureCount">0 OF 4 PHOTOGRAPHS</span>
+  </div>
+  <div class="rear-zoom-control" id="frameCropControl" style="display:block;margin:10px 0 14px">
+   <div class="rear-zoom-head"><label for="frameCropRange">LIVE BOOTH FRAME</label><span id="frameCropValue">1.00×</span></div>
+   <input id="frameCropRange" type="range" min="1" max="1.6" step="0.05" value="1" oninput="setFrameCrop(this.value)" aria-label="Crop the live camera frame">
+   <div class="small-copy">Zoom into the booth and trim the surrounding sides. This framing is also used for all four photos.</div>
   </div>
 
   <div class="progress">
@@ -1708,10 +1626,10 @@ footer {
 
  <div class="result-layout">
   <div class="result-card">
-   <div class="result-tape-wrap" id="resultTapeWrap">
+   <div class="result-tape-wrap">
     <img id="resultImage" class="result-image" alt="Your MiniSnap photo strip" onclick="openLightbox(this.src)">
    </div>
-   <span class="inspect-hint" id="stripResolutionHint">Tap strip to inspect full HD</span>
+   <span class="inspect-hint">Tap strip to inspect full HD</span>
   </div>
 
   <div class="actions" style="margin-top:0">
@@ -1814,7 +1732,6 @@ const video=document.getElementById("video");
 const pixelPreviewCanvas=document.getElementById("pixelPreviewCanvas");
 const pixelPreviewCtx=pixelPreviewCanvas.getContext("2d",{willReadFrequently:true});
 const cameraBox=document.getElementById("cameraBox");
-const cameraStage=document.getElementById("cameraStage");
 const countdown=document.getElementById("countdown");
 const flash=document.getElementById("flash");
 
@@ -1823,12 +1740,15 @@ let stream=null;
 let facing="user";
 let captureTimerSeconds=10;
 let rearZoomTimer=null;
+let frontZoomMode="0.5x";
+let frontZoomLabel="MAX FOV";
+let frameCropZoom=1;
 let frontMirror=false;
+let activeFrontDeviceId="";
 let rawCaptures=[];
 let userTransform={...IDENTITY_TRANSFORM};
 let filter="none";
 let filterLabel="Studio Clean";
-let stripLayout="strip";
 let theme="pink";
 let busy=false;
 let sessionToken=0;
@@ -1842,31 +1762,6 @@ const themes={
  cream:{bg:"#f2eadd",ink:"#504334",accent:"#b39468"},
  dark:{bg:"#29252a",ink:"#fff6f1",accent:"#d5a2ac"}
 };
-
-// Lock viewfinder & thumbnail boxes directly to the camera's true uncropped pixel dimensions
-function syncViewfinderToCameraPixels(){
- const vw=video.videoWidth||0;
- const vh=video.videoHeight||0;
- if(!vw||!vh)return;
- const ratioStr=vw+" / "+vh;
- document.documentElement.style.setProperty("--frame-aspect",ratioStr);
- cameraBox.style.aspectRatio=ratioStr;
- cameraStage.style.maxWidth=(vw<vh)?"420px":"620px";
- const pBase=200;
- if(vw>=vh){
-  pixelPreviewCanvas.width=Math.round(pBase*(vw/vh));
-  pixelPreviewCanvas.height=pBase;
- }else{
-  pixelPreviewCanvas.width=pBase;
-  pixelPreviewCanvas.height=Math.round(pBase*(vh/vw));
- }
- updateCameraHud();
-}
-
-function applyLayoutMetrics(){
- const tapeWrap=document.getElementById("resultTapeWrap");
- if(tapeWrap)tapeWrap.classList.toggle("is-grid",stripLayout==="grid");
-}
 
 function multiplyTransform(p,q){
  return{
@@ -1890,15 +1785,13 @@ function updateMirrorButton(){
 function updateCameraHud(){
  const hudCamera=document.getElementById("hudCameraLabel");
  if(!hudCamera)return;
- const w=video.videoWidth||0;
- const h=video.videoHeight||0;
- const resTag=(w&&h)?(" · "+w+"×"+h):"";
+ const resTag=(video.videoWidth&&video.videoHeight)?(" · "+Math.min(video.videoWidth,video.videoHeight)+"P"):"";
  if(facing!=="user"){
   hudCamera.textContent="REAR"+resTag;
   return;
  }
  const mirrorTag=frontMirror?"MIRROR":"STRAIGHT";
- hudCamera.textContent="SELFIE · "+mirrorTag+resTag;
+ hudCamera.textContent="SELFIE · "+mirrorTag+" · WIDEST VIEW"+resTag;
 }
 
 function applyLiveMirrorState(){
@@ -1932,6 +1825,19 @@ function toggleCameraMirror(){
  applyLiveMirrorState();
  updateCameraMirrorUI();
  document.getElementById("status").textContent=frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT";
+}
+
+function updateFrontZoomUI(statusSuffix=""){
+ if(statusSuffix)frontZoomLabel=statusSuffix;
+ updateCameraHud();
+}
+
+function setFrameCrop(value){
+ const next=Math.max(1,Math.min(1.6,Number(value)||1));
+ frameCropZoom=next;
+ cameraBox.style.setProperty("--frame-crop-zoom",String(next));
+ const label=document.getElementById("frameCropValue");
+ if(label)label.textContent=next.toFixed(2)+"×";
 }
 
 function updateStepper(id){
@@ -1988,19 +1894,6 @@ document.querySelectorAll("[data-filter]").forEach(btn=>{
  });
 });
 
-document.querySelectorAll("[data-layout]").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  stripLayout=btn.dataset.layout==="grid"?"grid":"strip";
-  document.querySelectorAll("[data-layout]").forEach(b=>{
-   b.classList.remove("selected");
-   b.setAttribute("aria-pressed","false");
-  });
-  btn.classList.add("selected");
-  btn.setAttribute("aria-pressed","true");
-  applyLayoutMetrics();
- });
-});
-
 document.querySelectorAll("[data-theme]").forEach(btn=>{
  btn.addEventListener("click",()=>{
   theme=btn.dataset.theme;
@@ -2023,8 +1916,8 @@ function stopPixelPreview(){
 
 function processLiveMinecraftFrame(data,w,h){
  const clamp=v=>v<0?0:v>255?255:v;
- for(let y=0;y<h-1;y+=2){
-  for(let x=0;x<w-1;x+=2){
+ for(let y=0;y<h;y+=2){
+  for(let x=0;x<w;x+=2){
    const i0=(y*w+x)<<2;
    const i1=i0+4;
    const i2=((y+1)*w+x)<<2;
@@ -2099,11 +1992,27 @@ function renderLivePixelFrame(now){
  if(video.readyState<2||!video.videoWidth)return;
  lastPixelFrameTime=now;
 
+ const vw=video.videoWidth;
+ const vh=video.videoHeight;
+ const boxRatio=3/4;
+ const videoRatio=vw/vh;
+ let sx=0, sy=0, sw=vw, sh=vh;
+ if(videoRatio>boxRatio){
+  sw=Math.round(vh*boxRatio);
+  sx=Math.round((vw-sw)/2);
+ }else if(videoRatio<boxRatio){
+  sh=Math.round(vw/boxRatio);
+  sy=Math.round((vh-sh)/2);
+ }
+
+ const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
+ sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
+
  const pw=pixelPreviewCanvas.width;
  const ph=pixelPreviewCanvas.height;
  pixelPreviewCtx.imageSmoothingEnabled=true;
  pixelPreviewCtx.imageSmoothingQuality="medium";
- pixelPreviewCtx.drawImage(video,0,0,video.videoWidth,video.videoHeight,0,0,pw,ph);
+ pixelPreviewCtx.drawImage(video,sx,sy,sw,sh,0,0,pw,ph);
 
  const imgData=pixelPreviewCtx.getImageData(0,0,pw,ph);
  processLiveMinecraftFrame(imgData.data,pw,ph);
@@ -2164,7 +2073,6 @@ function queueRearZoom(value){
 }
 
 async function openCamera(){
- applyLayoutMetrics();
  showScreen("cameraScreen");
  updateCaptureTimerUI();
  cameraBox.dataset.look=filter;
@@ -2185,8 +2093,7 @@ async function openCamera(){
  }
 }
 
-// Prefer an uncropped wide front camera if the device exposes one
-async function findWideFrontDevice(currentDeviceId=""){
+async function findUltraWideFrontDevice(currentDeviceId=""){
  if(!navigator.mediaDevices?.enumerateDevices)return null;
  try{
   const devices=await navigator.mediaDevices.enumerateDevices();
@@ -2203,49 +2110,97 @@ async function findWideFrontDevice(currentDeviceId=""){
  }
 }
 
-// Negotiate crisp native HD without causing sensor-crop zoom or VGA 640x480 fallback
-async function upgradeTrackResolution(track){
+async function upgradeTrackResolution(track,{preferWide=false}={}){
  if(!track?.getCapabilities||!track?.applyConstraints)return;
  try{
   const caps=track.getCapabilities();
   const settings=track.getSettings?.()||{};
+  const curMin=Math.min(settings.width||0,settings.height||0);
 
   const adv=[];
   if(caps.focusMode?.includes("continuous"))adv.push({focusMode:"continuous"});
   if(caps.exposureMode?.includes("continuous"))adv.push({exposureMode:"continuous"});
   if(caps.whiteBalanceMode?.includes("continuous"))adv.push({whiteBalanceMode:"continuous"});
-  if(facing==="user"&&caps.zoom&&caps.zoom.min<1){
-   adv.push({zoom:Math.max(caps.zoom.min,0.5)});
-  }else if(caps.zoom&&caps.zoom.min>=1&&settings.zoom&&settings.zoom>1){
-   adv.push({zoom:caps.zoom.min});
-  }
   if(adv.length)await track.applyConstraints({advanced:adv}).catch(()=>{});
 
-  const maxW=caps.width?.max||0;
-  const maxH=caps.height?.max||0;
-  if(!maxW||!maxH)return;
-
-  // Match the camera's own orientation & cap at Full HD (1920px long edge) for 1:1 strip speed & clarity
-  const curW=settings.width||maxW;
-  const curH=settings.height||maxH;
-  const isPortrait=(curH>curW);
-  const nativeAspect=Math.max(maxW,maxH)/Math.min(maxW,maxH);
-  const targetLong=Math.min(1920,Math.max(maxW,maxH));
-  const targetShort=Math.min(Math.min(maxW,maxH),Math.round(targetLong/nativeAspect));
-
-  if(Math.min(curW,curH)<Math.min(targetShort,1080)){
+  // Upgrade sub-1080p streams without altering an already crisp 1080p+ 4:3 iPhone camera mode
+  if(curMin<1080){
+   const maxW=caps.width?.max||1920;
+   const maxH=caps.height?.max||1440;
+   const capLong=Math.max(maxW,maxH);
+   const capShort=Math.min(maxW,maxH);
+   const targetLong=Math.min(capLong,preferWide?2560:1920);
+   const targetShort=Math.min(capShort,preferWide?1920:1440);
+   const isLandscape=(settings.width||maxW)>=(settings.height||maxH);
    await track.applyConstraints({
-    width:{ideal:isPortrait?targetShort:targetLong},
-    height:{ideal:isPortrait?targetLong:targetShort},
+    width:{ideal:isLandscape?targetLong:targetShort},
+    height:{ideal:isLandscape?targetShort:targetLong},
     frameRate:{ideal:30}
-   }).catch(()=>{});
+   });
   }
  }catch(e){
-  console.info("Track resolution negotiation skipped:",e);
+  console.info("High-res track constraint skipped:",e);
  }
 }
 
-async function startCamera(){
+async function applyFrontZoom(mode,{allowDeviceSwitch=true}={}){
+ if(facing!=="user"||!stream)return;
+ const track=stream.getVideoTracks()[0];
+ if(!track)return;
+
+ const capabilities=track.getCapabilities?.();
+ const settings=track.getSettings?.()||{};
+ const wantWide=(mode==="0.5x");
+
+ // 1. Native hardware zoom constraint (true 0.5x or closest wide < 1x)
+ if(capabilities?.zoom && capabilities.zoom.min<1){
+  try{
+   const targetZoom=wantWide
+    ? Math.max(capabilities.zoom.min,0.5)
+    : Math.min(capabilities.zoom.max,Math.max(capabilities.zoom.min,1));
+   await track.applyConstraints({advanced:[{zoom:targetZoom}]});
+   const actual=track.getSettings?.()?.zoom??targetZoom;
+   const label=Number(actual).toFixed(1).replace(/\.0$/,"")+"×";
+   updateFrontZoomUI(label);
+   document.getElementById("status").textContent=wantWide?("● READY · "+label+" WIDE"):"● READY · 1×";
+   return;
+  }catch(e){
+   console.info("Hardware zoom constraint failed, checking alternate front lenses.",e);
+  }
+ }
+
+ // 2. Separate ultra-wide front camera device
+ if(allowDeviceSwitch){
+  if(wantWide){
+   const wideCam=await findUltraWideFrontDevice(settings.deviceId||"");
+   if(wideCam){
+    activeFrontDeviceId=wideCam.deviceId;
+    await startCamera({deviceIdOverride:wideCam.deviceId});
+    updateFrontZoomUI("0.5×");
+    document.getElementById("status").textContent="● READY · 0.5× WIDE LENS";
+    return;
+   }
+  }else if(activeFrontDeviceId){
+   activeFrontDeviceId="";
+   await startCamera({deviceIdOverride:""});
+   updateFrontZoomUI("1×");
+   document.getElementById("status").textContent="● READY · 1×";
+   return;
+  }
+ }
+
+ // 3. Uncropped full-sensor FOV fallback when hardware lacks < 1x zoom
+ if(wantWide){
+  await upgradeTrackResolution(track,{preferWide:true});
+  updateFrontZoomUI("MAX FOV");
+  document.getElementById("status").textContent="● 0.5× NOT EXPOSED · USING MAX FRONT FOV";
+ }else{
+  updateFrontZoomUI("1×");
+  document.getElementById("status").textContent="● READY · 1×";
+ }
+}
+
+async function startCamera({deviceIdOverride=null}={}){
  if(!navigator.mediaDevices?.getUserMedia){
   throw new Error("Secure HTTPS connection required.");
  }
@@ -2256,62 +2211,66 @@ async function startCamera(){
   stream=null;
  }
 
- const wantPortrait=(window.innerHeight>window.innerWidth);
- // Open with standard HD constraints (or pure facingMode fallback so camera uses its widest uncropped sensor view)
+ const useWideConstraints=(facing==="user"&&frontZoomMode==="0.5x");
+ const wantLandscapeHint=(window.innerWidth>window.innerHeight);
+ const idealLong=useWideConstraints?2560:1920;
+ const idealShort=useWideConstraints?1920:1440;
+
+ let videoConstraints;
+ if(deviceIdOverride){
+  videoConstraints={deviceId:{exact:deviceIdOverride}};
+ }else if(facing==="user"&&activeFrontDeviceId&&frontZoomMode==="0.5x"){
+  videoConstraints={deviceId:{exact:activeFrontDeviceId}};
+ }else{
+  videoConstraints={facingMode:{ideal:facing}};
+ }
+
+ videoConstraints.width={ideal:wantLandscapeHint?idealLong:idealShort};
+ videoConstraints.height={ideal:wantLandscapeHint?idealShort:idealLong};
+ videoConstraints.frameRate={ideal:30};
+
  try{
   stream=await navigator.mediaDevices.getUserMedia({
    audio:false,
-   video:{
-    facingMode:{ideal:facing},
-    width:{ideal:wantPortrait?1080:1920},
-    height:{ideal:wantPortrait?1920:1080},
-    frameRate:{ideal:30}
-   }
+   video:videoConstraints
   });
  }catch(err){
   stream=await navigator.mediaDevices.getUserMedia({
    audio:false,
    video:{facingMode:{ideal:facing}}
   });
+  activeFrontDeviceId="";
  }
 
- let track=stream.getVideoTracks()[0];
- if(facing==="user"&&track){
-  const curId=track.getSettings?.()?.deviceId||"";
-  const wideFront=await findWideFrontDevice(curId);
-  if(wideFront){
-   try{
-    const wideStream=await navigator.mediaDevices.getUserMedia({
-     audio:false,
-     video:{deviceId:{exact:wideFront.deviceId},frameRate:{ideal:30}}
-    });
-    stream.getTracks().forEach(t=>t.stop());
-    stream=wideStream;
-    track=stream.getVideoTracks()[0];
-   }catch(e){}
-  }
- }
-
- if(track)await upgradeTrackResolution(track);
+ const track=stream.getVideoTracks()[0];
+ if(track)await upgradeTrackResolution(track,{preferWide:useWideConstraints});
 
  video.srcObject=stream;
  await video.play();
- syncViewfinderToCameraPixels();
 
+ const isSelfie=(facing==="user");
  applyLiveMirrorState();
+
  document.getElementById("placeholder").style.display="none";
  document.getElementById("captureBtn").disabled=false;
  document.getElementById("switchBtn").disabled=false;
 
- const baseStatus=(facing==="user")?(frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT"):"● READY";
- document.getElementById("status").textContent=baseStatus+" · 1:1 NATIVE";
-
+ if(isSelfie){
+  if(frontZoomMode==="0.5x"){
+   await applyFrontZoom("0.5x",{allowDeviceSwitch:deviceIdOverride===null});
+  }else{
+   updateFrontZoomUI("1×");
+   document.getElementById("status").textContent=frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT";
+  }
+ }else{
+  updateFrontZoomUI();
+  document.getElementById("status").textContent="● READY";
+ }
  updateCameraMirrorUI();
  updateRearZoomUI();
+
  syncPixelPreviewLoop();
 }
-
-video.addEventListener("resize",syncViewfinderToCameraPixels);
 
 async function switchCamera(){
  if(busy)return;
@@ -2322,6 +2281,7 @@ async function switchCamera(){
  }catch(e){
   facing=previous;
   applyLiveMirrorState();
+  updateFrontZoomUI();
   updateCameraMirrorUI();
   document.getElementById("status").textContent="SWITCH FAILED";
  }
@@ -2341,6 +2301,7 @@ async function startSession(){
  updateMirrorButton();
 
  const btn=document.getElementById("captureBtn");
+ document.getElementById("frameCropRange").disabled=true;
  btn.disabled=true;
  document.getElementById("switchBtn").disabled=true;
  document.getElementById("cameraMirrorBtn").disabled=true;
@@ -2369,17 +2330,17 @@ async function startSession(){
 
    if(mySession!==sessionToken)return;
    countdown.style.display="none";
-   await delay(280);
+   await delay(300);
    if(mySession!==sessionToken)return;
    await takePhoto();
-   await delay(420);
+   await delay(500);
    if(mySession!==sessionToken)return;
 
    document.getElementById("captureCount").textContent=rawCaptures.length+" OF 4 PHOTOGRAPHS";
    document.getElementById("progressBar").style.width=(rawCaptures.length*25)+"%";
   }
 
-  document.getElementById("instruction").textContent="Assembling 1:1 native strip...";
+  document.getElementById("instruction").textContent="Rendering crisp HD strip...";
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   if(mySession!==sessionToken)return;
   await generateStrip();
@@ -2391,23 +2352,26 @@ async function startSession(){
   if(mySession===sessionToken){
    document.getElementById("status").textContent="CAPTURE ERROR";
    busy=false;
+   document.getElementById("frameCropRange").disabled=false;
    btn.disabled=false;
    document.getElementById("switchBtn").disabled=false;
+   updateFrontZoomUI();
    updateCameraMirrorUI();
   }
   return;
  }
 
  busy=false;
+ document.getElementById("frameCropRange").disabled=false;
 }
 
-// Fast center-weighted Laplacian sharpness check so we pick the sharpest unblurred camera frame
+// Fast center-weighted Laplacian sharpness check so motion-blurred frames are rejected
 function computeLaplacianSharpness(canvas){
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
  const w=canvas.width, h=canvas.height;
  if(w<32||h<32)return 0;
- const x0=Math.floor(w*0.2), x1=Math.floor(w*0.8);
- const y0=Math.floor(h*0.15), y1=Math.floor(h*0.85);
+ const x0=Math.floor(w*0.18), x1=Math.floor(w*0.82);
+ const y0=Math.floor(h*0.12), y1=Math.floor(h*0.86);
  const rw=x1-x0, rh=y1-y0;
  const data=ctx.getImageData(x0,y0,rw,rh).data;
  let sumSq=0, count=0;
@@ -2430,58 +2394,273 @@ function computeLaplacianSharpness(canvas){
  return count?sumSq/count:0;
 }
 
-// Captures the EXACT native camera pixels (videoWidth x videoHeight) with zero cropping or scaling
+// High-resolution frame capture matching the exact 3:4 viewfinder crop.
+// Uses ImageCapture.takePhoto() when orientation matches and higher-res, otherwise 3-frame sharpness burst.
 async function captureCrispSourceFrame(){
  const vw=video.videoWidth;
  const vh=video.videoHeight;
+ const boxRatio=3/4;
+ const videoRatio=vw/vh;
+ let sx=0, sy=0, sw=vw, sh=vh;
+
+ if(videoRatio>boxRatio){
+  sw=Math.round(vh*boxRatio);
+  sx=Math.round((vw-sw)/2);
+ }else if(videoRatio<boxRatio){
+  sh=Math.round(vw/boxRatio);
+  sy=Math.round((vh-sh)/2);
+ }
+
+ const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
+ sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=Math.round(cropW); sh=Math.round(cropH);
+
+ const track=stream?.getVideoTracks?.()[0];
+ if(sw<1020 && track && typeof ImageCapture!=="undefined"){
+  try{
+   const ic=new ImageCapture(track);
+   const blob=await Promise.race([
+    ic.takePhoto(),
+    new Promise((_,rej)=>setTimeout(()=>rej(new Error("takePhoto timeout")),1500))
+   ]);
+   const bmp=await createImageBitmap(blob,{imageOrientation:"from-image"});
+   const bw=bmp.width, bh=bmp.height;
+   if((bw>=bh)===(vw>=vh)){
+    const bRatio=bw/bh;
+    let bsx=0, bsy=0, bsw=bw, bsh=bh;
+    if(bRatio>boxRatio){
+     bsw=Math.round(bh*boxRatio);
+     bsx=Math.round((bw-bsw)/2);
+    }else if(bRatio<boxRatio){
+     bsh=Math.round(bw/boxRatio);
+     bsy=Math.round((bh-bsh)/2);
+    }
+    const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
+    bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=Math.round(hiCropW); bsh=Math.round(hiCropH);
+    if(bsw>=sw*1.15){
+     const hiCanvas=document.createElement("canvas");
+     hiCanvas.width=bsw;
+     hiCanvas.height=bsh;
+     const hctx=hiCanvas.getContext("2d");
+     hctx.imageSmoothingEnabled=true;
+     hctx.imageSmoothingQuality="high";
+     hctx.drawImage(bmp,bsx,bsy,bsw,bsh,0,0,bsw,bsh);
+     bmp.close?.();
+     return hiCanvas;
+    }
+   }
+   bmp.close?.();
+  }catch(e){
+   console.info("ImageCapture fallback skipped, using sharpness burst:",e);
+  }
+ }
+
  let bestCanvas=null;
  let bestScore=-1;
-
  for(let k=0;k<3;k++){
   if(k>0)await delay(45);
-  const c=document.createElement("canvas");
-  c.width=vw;
-  c.height=vh;
-  const cctx=c.getContext("2d",{willReadFrequently:true});
-  cctx.drawImage(video,0,0,vw,vh);
-  const score=computeLaplacianSharpness(c);
+  const rawCanvas=document.createElement("canvas");
+  rawCanvas.width=sw;
+  rawCanvas.height=sh;
+  const rctx=rawCanvas.getContext("2d",{willReadFrequently:true});
+  rctx.imageSmoothingEnabled=true;
+  rctx.imageSmoothingQuality="high";
+  rctx.drawImage(video,sx,sy,sw,sh,0,0,sw,sh);
+  const score=computeLaplacianSharpness(rawCanvas);
   if(score>bestScore){
    bestScore=score;
-   bestCanvas=c;
+   bestCanvas=rawCanvas;
   }
  }
  return bestCanvas;
 }
 
-// Renders raw camera capture at EXACT 1:1 native resolution (or targetWidth ONLY for small UI thumbnails)
-function renderFrameToCanvas(rawCapture,transform,look,targetWidth=null){
+// Separable Catmull-Rom bicubic upscaler: keeps facial contours sharp when upscaling to 1020x1360
+function upscaleCatmullRom(srcCanvas,dstW,dstH){
+ const srcW=srcCanvas.width, srcH=srcCanvas.height;
+ const sctx=srcCanvas.getContext("2d",{willReadFrequently:true});
+ const src=sctx.getImageData(0,0,srcW,srcH).data;
+
+ const buildLUT=(srcLen,dstLen)=>{
+  const idx=new Int32Array(dstLen*4);
+  const wts=new Float32Array(dstLen*4);
+  const clampI=v=>v<0?0:v>=srcLen?srcLen-1:v;
+  const scale=srcLen/dstLen;
+  for(let i=0;i<dstLen;i++){
+   const g=(i+0.5)*scale-0.5;
+   const ix=Math.floor(g);
+   const t=g-ix;
+   const t2=t*t, t3=t2*t;
+   const o=i*4;
+   idx[o]=clampI(ix-1); idx[o+1]=clampI(ix); idx[o+2]=clampI(ix+1); idx[o+3]=clampI(ix+2);
+   wts[o]=-0.5*t+t2-0.5*t3;
+   wts[o+1]=1-2.5*t2+1.5*t3;
+   wts[o+2]=0.5*t+2*t2-1.5*t3;
+   wts[o+3]=-0.5*t2+0.5*t3;
+  }
+  return{idx,wts};
+ };
+
+ const xLUT=buildLUT(srcW,dstW);
+ const yLUT=buildLUT(srcH,dstH);
+ const tmp=new Float32Array(dstW*srcH*3);
+
+ for(let y=0;y<srcH;y++){
+  const rowOff=y*srcW;
+  const outRow=y*dstW;
+  for(let x=0;x<dstW;x++){
+   const xo=x*4;
+   const i0=(rowOff+xLUT.idx[xo])<<2;
+   const i1=(rowOff+xLUT.idx[xo+1])<<2;
+   const i2=(rowOff+xLUT.idx[xo+2])<<2;
+   const i3=(rowOff+xLUT.idx[xo+3])<<2;
+   const w0=xLUT.wts[xo], w1=xLUT.wts[xo+1], w2=xLUT.wts[xo+2], w3=xLUT.wts[xo+3];
+   const ti=(outRow+x)*3;
+   tmp[ti]=src[i0]*w0+src[i1]*w1+src[i2]*w2+src[i3]*w3;
+   tmp[ti+1]=src[i0+1]*w0+src[i1+1]*w1+src[i2+1]*w2+src[i3+1]*w3;
+   tmp[ti+2]=src[i0+2]*w0+src[i1+2]*w1+src[i2+2]*w2+src[i3+2]*w3;
+  }
+ }
+
+ const outCanvas=document.createElement("canvas");
+ outCanvas.width=dstW;
+ outCanvas.height=dstH;
+ const octx=outCanvas.getContext("2d",{willReadFrequently:true});
+ const outImg=octx.createImageData(dstW,dstH);
+ const dst=outImg.data;
+ const clampB=v=>v<0?0:v>255?255:(v+0.5)|0;
+
+ for(let y=0;y<dstH;y++){
+  const yo=y*4;
+  const r0=yLUT.idx[yo]*dstW;
+  const r1=yLUT.idx[yo+1]*dstW;
+  const r2=yLUT.idx[yo+2]*dstW;
+  const r3=yLUT.idx[yo+3]*dstW;
+  const w0=yLUT.wts[yo], w1=yLUT.wts[yo+1], w2=yLUT.wts[yo+2], w3=yLUT.wts[yo+3];
+  const dRow=y*dstW;
+  for(let x=0;x<dstW;x++){
+   const t0=(r0+x)*3, t1=(r1+x)*3, t2=(r2+x)*3, t3=(r3+x)*3;
+   const di=(dRow+x)<<2;
+   dst[di]=clampB(tmp[t0]*w0+tmp[t1]*w1+tmp[t2]*w2+tmp[t3]*w3);
+   dst[di+1]=clampB(tmp[t0+1]*w0+tmp[t1+1]*w1+tmp[t2+1]*w2+tmp[t3+1]*w3);
+   dst[di+2]=clampB(tmp[t0+2]*w0+tmp[t1+2]*w1+tmp[t2+2]*w2+tmp[t3+2]*w3);
+   dst[di+3]=255;
+  }
+ }
+ octx.putImageData(outImg,0,0);
+ return outCanvas;
+}
+
+// Two-scale thresholded luminance unsharp mask to restore crisp facial detail without noise
+function applyCrispness(canvas,look,wasUpscaled=false){
+ if(look==="pixel")return;
+ const amount1=(look==="paris")?0.16:(wasUpscaled?0.36:0.26);
+ const amount2=wasUpscaled?0.22:0.10;
+ const threshold=5.5;
+ const maxDelta=24;
+
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ const w=canvas.width, h=canvas.height;
+ if(w<32||h<32)return;
+
+ const img=ctx.getImageData(0,0,w,h);
+ const p=img.data;
+ const n=w*h;
+ const lum=new Float32Array(n);
+
+ for(let i=0,j=0;i<n;i++,j+=4){
+  lum[i]=0.299*p[j]+0.587*p[j+1]+0.114*p[j+2];
+ }
+
+ const clamp=v=>v<0?0:v>255?255:v;
+ for(let y=2;y<h-2;y++){
+  const row=y*w;
+  for(let x=2;x<w-2;x++){
+   const idx=row+x;
+   const c=lum[idx];
+   const b1=(
+    lum[idx-w-1]+2*lum[idx-w]+lum[idx-w+1]+
+    2*lum[idx-1]+4*c+2*lum[idx+1]+
+    lum[idx+w-1]+2*lum[idx+w]+lum[idx+w+1]
+   )*0.0625;
+   const b2=(
+    lum[idx-2*w]+lum[idx+2*w]+lum[idx-2]+lum[idx+2]+
+    lum[idx-2*w-2]+lum[idx-2*w+2]+lum[idx+2*w-2]+lum[idx+2*w+2]
+   )*0.125;
+   const d1=c-b1;
+   const d2=c-b2;
+   let delta=0;
+   if(d1>threshold||d1<-threshold)delta+=d1*amount1;
+   if(d2>threshold||d2<-threshold)delta+=d2*amount2;
+   if(delta!==0){
+    if(delta>maxDelta)delta=maxDelta;
+    else if(delta<-maxDelta)delta=-maxDelta;
+    const j=idx<<2;
+    p[j]=clamp(p[j]+delta);
+    p[j+1]=clamp(p[j+1]+delta);
+    p[j+2]=clamp(p[j+2]+delta);
+   }
+  }
+ }
+ ctx.putImageData(img,0,0);
+}
+
+// Direct progressive rendering from full-res rawCapture -> exact target frame canvas (zero intermediate JPEG loss)
+function renderFrameToCanvas(rawCapture,transform,look,targetWidth){
  const src=rawCapture.canvas;
  const m=transform||IDENTITY_TRANSFORM;
  const userQuarterTurn=(m.a===0);
  const orientedW=userQuarterTurn?src.height:src.width;
  const orientedH=userQuarterTurn?src.width:src.height;
 
- const outW=(targetWidth&&targetWidth!==orientedW)?Math.max(1,Math.round(targetWidth)):orientedW;
- const outH=(outW===orientedW)?orientedH:Math.max(1,Math.round(outW*(orientedH/orientedW)));
+ const outW=Math.max(1,Math.round(targetWidth));
+ const outH=Math.max(1,Math.round(outW*(orientedH/orientedW)));
  const needsTransform=rawCapture.mirror||m.a!==1||m.b!==0||m.c!==0||m.d!==1;
+ const ratio=orientedW/outW;
+ const wasUpscaled=(ratio<0.94);
 
- const out=document.createElement("canvas");
- out.width=outW;
- out.height=outH;
- const ctx=out.getContext("2d",{willReadFrequently:true});
+ let out;
+ if(ratio>1.8){
+  const midW=Math.round(outW*2);
+  const midH=Math.round(outH*2);
+  const mid=document.createElement("canvas");
+  mid.width=midW;
+  mid.height=midH;
+  const mctx=mid.getContext("2d");
+  mctx.imageSmoothingEnabled=true;
+  mctx.imageSmoothingQuality="high";
+  const midScale=midW/orientedW;
+  mctx.save();
+  mctx.translate(midW/2,midH/2);
+  mctx.transform(m.a,m.b,m.c,m.d,0,0);
+  if(rawCapture.mirror)mctx.scale(-1,1);
+  mctx.drawImage(src,-(src.width*midScale)/2,-(src.height*midScale)/2,src.width*midScale,src.height*midScale);
+  mctx.restore();
 
- if(outW===orientedW && !needsTransform){
-  // 100% exact bit-for-bit pixel copy — zero resampling
-  ctx.drawImage(src,0,0);
- }else if(outW===orientedW){
-  // Exact 1:1 orientation / mirror without scaling
-  ctx.save();
-  ctx.translate(outW/2,outH/2);
-  ctx.transform(m.a,m.b,m.c,m.d,0,0);
-  if(rawCapture.mirror)ctx.scale(-1,1);
-  ctx.drawImage(src,-src.width/2,-src.height/2);
-  ctx.restore();
+  out=document.createElement("canvas");
+  out.width=outW;
+  out.height=outH;
+  const octx=out.getContext("2d",{willReadFrequently:true});
+  octx.imageSmoothingEnabled=true;
+  octx.imageSmoothingQuality="high";
+  octx.drawImage(mid,0,0,outW,outH);
+ }else if(wasUpscaled && outW>=640){
+  let oriented=src;
+  if(needsTransform){
+   oriented=document.createElement("canvas");
+   oriented.width=orientedW;
+   oriented.height=orientedH;
+   const ox=oriented.getContext("2d");
+   ox.translate(orientedW/2,orientedH/2);
+   ox.transform(m.a,m.b,m.c,m.d,0,0);
+   if(rawCapture.mirror)ox.scale(-1,1);
+   ox.drawImage(src,-src.width/2,-src.height/2);
+  }
+  out=upscaleCatmullRom(oriented,outW,outH);
  }else{
+  out=document.createElement("canvas");
+  out.width=outW;
+  out.height=outH;
+  const ctx=out.getContext("2d",{willReadFrequently:true});
   ctx.imageSmoothingEnabled=true;
   ctx.imageSmoothingQuality="high";
   const fitScale=outW/orientedW;
@@ -2497,9 +2676,8 @@ function renderFrameToCanvas(rawCapture,transform,look,targetWidth=null){
   ctx.restore();
  }
 
- if(look!=="none"){
-  applyPhotoFilter(out,look);
- }
+ applyPhotoFilter(out,look);
+ applyCrispness(out,look,wasUpscaled);
  return out;
 }
 
@@ -2511,8 +2689,7 @@ async function takePhoto(){
  };
  rawCaptures.push(rawCapture);
 
- const thumbW=Math.min(480,rawCanvas.width);
- const thumbCanvas=renderFrameToCanvas(rawCapture,userTransform,filter,thumbW);
+ const thumbCanvas=renderFrameToCanvas(rawCapture,userTransform,filter,420);
  const img=document.createElement("img");
  img.src=thumbCanvas.toDataURL("image/jpeg",0.92);
  img.alt="Captured photograph";
@@ -2542,8 +2719,7 @@ async function applyStripTransform(opMatrix){
   const gridImgs=document.getElementById("miniGrid").querySelectorAll("img");
   rawCaptures.forEach((raw,i)=>{
    if(gridImgs[i]){
-    const thumbW=Math.min(480,raw.canvas.width);
-    gridImgs[i].src=renderFrameToCanvas(raw,userTransform,filter,thumbW).toDataURL("image/jpeg",0.92);
+    gridImgs[i].src=renderFrameToCanvas(raw,userTransform,filter,420).toDataURL("image/jpeg",0.92);
    }
   });
   await generateStrip();
@@ -2863,7 +3039,6 @@ function applySoftBloom(canvas,strength,tintColor,blendMode="screen"){
 }
 
 function applyPhotoFilter(canvas,mode){
- if(mode==="none")return;
  if(mode==="pixel"){
   applyMinecraftV2(canvas);
   return;
@@ -2882,19 +3057,20 @@ function applyPhotoFilter(canvas,mode){
  const src=new Uint8ClampedArray(p);
  const clamp=v=>v<0?0:v>255?255:v;
 
+ // Reduced shadow lift to eliminate haze while keeping each lens look intact
  const specs={
-  paris: {c:1.03, s:1.06, e:1.03, w:8,  sh:[6,4,6],      hi:[10,5,4],    lift:2,  vib:0.10, grain:0.6, vig:0.04},
-  golden:{c:1.10, s:1.22, e:1.04, w:20, sh:[8,3,-8],     hi:[20,11,-12], lift:2,  vib:0.16, grain:0.8, vig:0.09},
-  y2k:   {c:1.26, s:1.16, e:1.04, w:-2, sh:[-6,3,10],    hi:[14,9,3],    lift:0,  vib:0.12, grain:3.5, vig:0.22},
-  rio:   {c:1.15, s:1.22, e:1.03, w:6,  sh:[-12,10,18],  hi:[20,-2,10],  lift:1,  vib:0.26, grain:0.8, vig:0.10},
-  prism: {c:1.11, s:1.18, e:1.03, w:3,  sh:[4,0,10],     hi:[10,4,12],   lift:1,  vib:0.18, grain:0.6, vig:0.08},
-  noir:  {c:1.34, s:0.00, e:1.03, w:0,  sh:[0,0,0],      hi:[0,0,0],     lift:1,  vib:0.00, grain:2.5, vig:0.22},
-  cyber: {c:1.22, s:1.28, e:1.02, w:0,  sh:[-8,18,24],   hi:[14,-2,22],  lift:0,  vib:0.22, grain:0.5, vig:0.12}
+  none:  {c:1.05, s:1.06, e:1.01, w:2,  sh:[1,0,-1],     hi:[4,2,0],     lift:0,  vib:0.06, grain:0,   vig:0.03},
+  paris: {c:1.03, s:1.07, e:1.03, w:9,  sh:[6,4,6],      hi:[10,5,4],    lift:2,  vib:0.10, grain:0.6, vig:0.04},
+  golden:{c:1.10, s:1.22, e:1.04, w:21, sh:[8,3,-8],     hi:[22,12,-12], lift:2,  vib:0.16, grain:0.8, vig:0.09},
+  y2k:   {c:1.28, s:1.18, e:1.04, w:-2, sh:[-6,3,10],    hi:[14,9,3],    lift:0,  vib:0.12, grain:4.0, vig:0.24},
+  rio:   {c:1.15, s:1.23, e:1.03, w:6,  sh:[-12,10,18],  hi:[22,-2,10],  lift:1,  vib:0.26, grain:0.8, vig:0.10},
+  prism: {c:1.11, s:1.20, e:1.03, w:3,  sh:[4,0,10],     hi:[10,4,12],   lift:1,  vib:0.18, grain:0.6, vig:0.08},
+  noir:  {c:1.36, s:0.00, e:1.03, w:0,  sh:[0,0,0],      hi:[0,0,0],     lift:1,  vib:0.00, grain:3.0, vig:0.22},
+  cyber: {c:1.22, s:1.30, e:1.02, w:0,  sh:[-8,18,24],   hi:[14,-2,22],  lift:0,  vib:0.22, grain:0.5, vig:0.12}
  };
 
- const L=specs[mode];
- if(!L)return;
- const maxShift=Math.max(2,Math.round(w*0.01));
+ const L=specs[mode]||specs.none;
+ const maxShift=Math.max(2,Math.round(w*0.012));
 
  for(let y=0;y<h;y++){
   const ny=(y/(h-1)-0.5)*2;
@@ -2984,8 +3160,8 @@ function applyPhotoFilter(canvas,mode){
   ctx.save();
   ctx.globalCompositeOperation="screen";
   const flare=ctx.createRadialGradient(w*0.86,h*0.14,0,w*0.86,h*0.14,w*0.9);
-  flare.addColorStop(0,"rgba(255,224,140,0.36)");
-  flare.addColorStop(0.35,"rgba(255,172,96,0.14)");
+  flare.addColorStop(0,"rgba(255,224,140,0.38)");
+  flare.addColorStop(0.35,"rgba(255,172,96,0.15)");
   flare.addColorStop(1,"rgba(255,140,80,0)");
   ctx.fillStyle=flare;
   ctx.fillRect(0,0,w,h);
@@ -2996,8 +3172,8 @@ function applyPhotoFilter(canvas,mode){
   ctx.save();
   ctx.globalCompositeOperation="screen";
   const leak=ctx.createLinearGradient(0,0,w,h);
-  leak.addColorStop(0,"rgba(255,95,180,0.18)");
-  leak.addColorStop(0.38,"rgba(110,235,255,0.12)");
+  leak.addColorStop(0,"rgba(255,95,180,0.20)");
+  leak.addColorStop(0.38,"rgba(110,235,255,0.13)");
   leak.addColorStop(0.72,"rgba(255,225,115,0.12)");
   leak.addColorStop(1,"rgba(0,0,0,0)");
   ctx.fillStyle=leak;
@@ -3103,6 +3279,7 @@ function roundedRect(ctx,x,y,w,h,r){
  ctx.roundRect(x,y,w,h,r);
 }
 
+// Verifies the browser actually backs a 1080x6100 canvas (falls back cleanly on legacy 4096px WebKit caps)
 function createSafeStripCanvas(targetW,targetH){
  const probe=document.createElement("canvas");
  probe.width=targetW;
@@ -3119,17 +3296,18 @@ function createSafeStripCanvas(targetW,targetH){
    }
   }catch(e){}
  }
- const maxDim=4000;
+ const maxDim=4096;
  const scale=Math.min(1,maxDim/Math.max(targetW,targetH));
  const fallback=document.createElement("canvas");
  fallback.width=Math.round(targetW*scale);
  fallback.height=Math.round(targetH*scale);
  const fctx=fallback.getContext("2d");
+ fctx.imageSmoothingEnabled=true;
+ fctx.imageSmoothingQuality="high";
  fctx.scale(scale,scale);
  return{canvas:fallback,ctx:fctx,scale};
 }
 
-// Builds the photostrip directly around the EXACT 1:1 native camera frame dimensions (zero resizing/resampling)
 async function generateStrip(){
  if(!rawCaptures.length)return;
  if(document.fonts?.ready){
@@ -3137,156 +3315,98 @@ async function generateStrip(){
  }
 
  const t=themes[theme];
- const isGrid=(stripLayout==="grid");
+ const W=1080;
+ const x=30;
+ const frameW=1020;
+ const yStart=345;
+ const gap=30;
+ const footerHeight=225;
 
- // Render every frame at exact 1:1 camera resolution (targetWidth = null)
- const frameCanvases=rawCaptures.map(raw=>renderFrameToCanvas(raw,userTransform,filter,null));
- const frameW=Math.max(...frameCanvases.map(c=>c.width));
+ // Render each frame directly from full-res rawCaptures at exact 1020px target width
+ const frameCanvases=rawCaptures.map(raw=>renderFrameToCanvas(raw,userTransform,filter,frameW));
  const frameHeights=frameCanvases.map(c=>c.height);
-
- let W, H, xMargin, yStart, gap, footerHeight;
- let uiScale;
-
- if(isGrid){
-  xMargin=Math.max(28,Math.round(frameW*0.055));
-  gap=Math.max(20,Math.round(frameW*0.035));
-  W=xMargin*2+frameW*2+gap;
-  uiScale=W/1080;
-  yStart=Math.round(280*uiScale);
-  footerHeight=Math.round(180*uiScale);
-  const row0H=Math.max(frameHeights[0]||0,frameHeights[1]||0);
-  const row1H=Math.max(frameHeights[2]||0,frameHeights[3]||0);
-  H=yStart+row0H+(row1H?(gap+row1H):0)+footerHeight;
- }else{
-  xMargin=Math.max(24,Math.round(frameW*0.035));
-  W=frameW+xMargin*2;
-  uiScale=W/1080;
-  gap=Math.max(18,Math.round(frameW*0.025));
-  yStart=Math.round(305*uiScale);
-  footerHeight=Math.round(195*uiScale);
-  const totalPhotosH=frameHeights.reduce((sum,h)=>sum+h,0)+gap*(frameCanvases.length-1);
-  H=yStart+totalPhotosH+footerHeight;
- }
+ const totalPhotosH=frameHeights.reduce((sum,h)=>sum+h,0)+gap*(frameCanvases.length-1);
+ const H=yStart+totalPhotosH+footerHeight;
 
  const {canvas,ctx}=createSafeStripCanvas(W,H);
+ ctx.imageSmoothingEnabled=true;
+ ctx.imageSmoothingQuality="high";
+
  ctx.fillStyle=t.bg;
  ctx.fillRect(0,0,W,H);
 
- const pad=Math.max(12,Math.round(24*uiScale));
  ctx.strokeStyle=t.accent;
- ctx.lineWidth=Math.max(2,Math.round(3*uiScale));
- ctx.strokeRect(pad,pad,W-pad*2,H-pad*2);
+ ctx.lineWidth=3;
+ ctx.strokeRect(26,26,W-52,H-52);
 
- const cx=W/2;
  ctx.textAlign="center";
  ctx.fillStyle=t.ink;
 
- ctx.font=`500 ${Math.round(20*uiScale)}px "JetBrains Mono", monospace`;
- ctx.fillText("A LITTLE MEMORY FROM",cx,Math.round(88*uiScale));
+ ctx.font='500 22px "JetBrains Mono", monospace';
+ ctx.fillText("A LITTLE MEMORY FROM",540,98);
 
- ctx.font=`800 ${Math.round(78*uiScale)}px "Barlow Condensed", sans-serif`;
- ctx.fillText("BGKV",cx,Math.round(166*uiScale));
+ ctx.font='800 84px "Barlow Condensed", sans-serif';
+ ctx.fillText("BGKV",540,186);
 
- ctx.font=`700 ${Math.round(31*uiScale)}px "Barlow Condensed", sans-serif`;
- ctx.fillText("MINISNAP PHOTOBOOTH",cx,Math.round(210*uiScale));
+ ctx.font='700 34px "Barlow Condensed", sans-serif';
+ ctx.fillText("MINISNAP PHOTOBOOTH",540,236);
 
- ctx.font=`500 ${Math.round(16*uiScale)}px "JetBrains Mono", monospace`;
+ ctx.font='500 18px "JetBrains Mono", monospace';
  ctx.fillStyle=t.accent;
- ctx.fillText("BHAVAN'S GANGABUX KANORIA VIDYAMANDIR",cx,Math.round(244*uiScale));
+ ctx.fillText("BHAVAN\'S GANGABUX KANORIA VIDYAMANDIR",540,274);
 
  ctx.fillStyle=t.accent;
- const ruleW=Math.round(320*uiScale);
- ctx.fillRect(cx-ruleW/2,Math.round(264*uiScale),ruleW,Math.max(2,Math.round(4*uiScale)));
+ ctx.fillRect(365,298,350,4);
 
- let bottomAnchor=yStart;
- const badgeW=Math.max(36,Math.round(48*(frameW/1020)));
- const badgeH=Math.max(28,Math.round(40*(frameW/1020)));
- const badgePad=Math.max(12,Math.round(20*(frameW/1020)));
- const badgeFontPx=Math.max(13,Math.round(19*(frameW/1020)));
- const cornerR=Math.max(6,Math.round(10*(frameW/1020)));
+ let curY=yStart;
+ for(let i=0;i<frameCanvases.length;i++){
+  const frame=frameCanvases[i];
+  const fH=frameHeights[i];
 
- if(isGrid){
-  const rowHeights=[
-   Math.max(frameHeights[0]||0,frameHeights[1]||0),
-   Math.max(frameHeights[2]||0,frameHeights[3]||0)
-  ];
-  const rowYs=[yStart,yStart+rowHeights[0]+gap];
-  for(let i=0;i<frameCanvases.length;i++){
-   const col=i%2;
-   const row=Math.floor(i/2);
-   const frame=frameCanvases[i];
-   const fx=xMargin+col*(frameW+gap)+Math.round((frameW-frame.width)/2);
-   const fy=rowYs[row];
+  ctx.save();
+  roundedRect(ctx,x,curY,frameW,fH,10);
+  ctx.clip();
+  ctx.drawImage(frame,x,curY,frameW,fH);
+  ctx.restore();
 
-   ctx.save();
-   roundedRect(ctx,fx,fy,frame.width,frame.height,cornerR);
-   ctx.clip();
-   ctx.drawImage(frame,fx,fy); // Exact 1:1 draw, no width/height resampling
-   ctx.restore();
+  ctx.fillStyle="rgba(25,20,18,0.52)";
+  roundedRect(ctx,W-106,curY+fH-68,48,40,7);
+  ctx.fill();
+  ctx.fillStyle="#ffffff";
+  ctx.font='600 19px "JetBrains Mono", monospace';
+  ctx.textAlign="center";
+  ctx.fillText("0"+(i+1),W-82,curY+fH-41);
 
-   ctx.fillStyle="rgba(25,20,18,0.56)";
-   roundedRect(ctx,fx+frame.width-badgePad-badgeW,fy+frame.height-badgePad-badgeH,badgeW,badgeH,Math.round(cornerR*0.7));
-   ctx.fill();
-   ctx.fillStyle="#ffffff";
-   ctx.font=`600 ${badgeFontPx}px "JetBrains Mono", monospace`;
-   ctx.textAlign="center";
-   ctx.fillText("0"+(i+1),fx+frame.width-badgePad-badgeW/2,fy+frame.height-badgePad-badgeH*0.32);
-  }
-  bottomAnchor=rowYs[1]+rowHeights[1]+Math.round(52*uiScale);
- }else{
-  let curY=yStart;
-  for(let i=0;i<frameCanvases.length;i++){
-   const frame=frameCanvases[i];
-   const fx=Math.round((W-frame.width)/2);
-
-   ctx.save();
-   roundedRect(ctx,fx,curY,frame.width,frame.height,cornerR);
-   ctx.clip();
-   ctx.drawImage(frame,fx,curY); // Exact 1:1 draw, no width/height resampling
-   ctx.restore();
-
-   ctx.fillStyle="rgba(25,20,18,0.56)";
-   roundedRect(ctx,fx+frame.width-badgePad-badgeW,curY+frame.height-badgePad-badgeH,badgeW,badgeH,Math.round(cornerR*0.7));
-   ctx.fill();
-   ctx.fillStyle="#ffffff";
-   ctx.font=`600 ${badgeFontPx}px "JetBrains Mono", monospace`;
-   ctx.textAlign="center";
-   ctx.fillText("0"+(i+1),fx+frame.width-badgePad-badgeW/2,curY+frame.height-badgePad-badgeH*0.32);
-
-   curY+=frame.height+gap;
-  }
-  bottomAnchor=curY+Math.round(48*uiScale);
+  curY+=fH+gap;
  }
 
+ const bottom=curY+56;
  ctx.textAlign="center";
  ctx.fillStyle=t.ink;
 
- ctx.font=`600 ${Math.round(25*uiScale)}px "Cormorant Garamond", Georgia, serif`;
+ ctx.font='600 28px "Cormorant Garamond", Georgia, serif';
  ctx.fillText(
   new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"}),
-  cx,bottomAnchor
+  540,bottom
  );
 
- ctx.font=`500 ${Math.round(17*uiScale)}px "JetBrains Mono", monospace`;
+ ctx.font='500 19px "JetBrains Mono", monospace';
  ctx.fillStyle=t.accent;
- ctx.fillText("A SCHOOL MEMORY · KOLKATA",cx,bottomAnchor+Math.round(40*uiScale));
+ ctx.fillText("A SCHOOL MEMORY · KOLKATA",540,bottom+48);
 
- ctx.font=`700 ${Math.round(22*uiScale)}px "Barlow Condensed", sans-serif`;
+ ctx.font='700 24px "Barlow Condensed", sans-serif';
  ctx.fillStyle=t.ink;
- ctx.fillText("BGKV × MINISNAP",cx,bottomAnchor+Math.round(82*uiScale));
+ ctx.fillText("BGKV × MINISNAP",540,bottom+96);
 
- stripData=canvas.toDataURL("image/jpeg",0.96);
- if(stripData.length>6100000){
-  stripUploadData=canvas.toDataURL("image/jpeg",0.94);
-  if(stripUploadData.length>6500000){
-   stripUploadData=canvas.toDataURL("image/jpeg",0.91);
-  }
- }else{
-  stripUploadData=stripData;
+ // Maximum-clarity local JPEG + highest-quality upload JPEG within the 5 MB server cap
+ stripData=canvas.toDataURL("image/jpeg",0.97);
+ stripUploadData=stripData;
+ for(const q of [0.97,0.95,0.93,0.91,0.89]){
+  const candidate=(q===0.97)?stripData:canvas.toDataURL("image/jpeg",q);
+  stripUploadData=candidate;
+  if(candidate.length<=6500000)break;
  }
  document.getElementById("resultImage").src=stripData;
- const hint=document.getElementById("stripResolutionHint");
- if(hint)hint.textContent=`Tap strip to inspect (${canvas.width}×${canvas.height}px · 1:1 native)`;
 }
 
 function dataUrlToJpegFile(dataUrl,filename="MiniSnap-Memory.jpg"){
@@ -3498,7 +3618,10 @@ function retake(){
  updateMirrorButton();
  busy=false;
  facing="user";
+ frontZoomMode="0.5x";
+ frontZoomLabel="0.5×";
  frontMirror=false;
+ activeFrontDeviceId="";
 
  document.getElementById("miniGrid").innerHTML="";
  document.getElementById("miniGrid").style.display="none";
@@ -3518,7 +3641,10 @@ function goHome(){
  stripUploadData=null;
  userTransform={...IDENTITY_TRANSFORM};
  updateMirrorButton();
+ frontZoomMode="0.5x";
+ frontZoomLabel="0.5×";
  frontMirror=false;
+ activeFrontDeviceId="";
  resetShareUI();
  showScreen("home");
 }
@@ -3528,7 +3654,6 @@ document.addEventListener("visibilitychange",()=>{
 });
 
 window.addEventListener("pagehide",stopCamera);
-applyLayoutMetrics();
 const guestToken=new URLSearchParams(location.search).get("guest");
 if(guestToken){openGuest(guestToken);}
 renderFilterPreviews();
