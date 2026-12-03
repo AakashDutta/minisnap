@@ -3267,11 +3267,12 @@ async function generateStrip(){
  ctx.fillText("BGKV × MINISNAP",540,bottom+96);
 
  stripData=canvas.toDataURL("image/jpeg",0.95);
- // Keep QR upload smoothly under Edge Function payload caps while keeping full 1080px resolution
- if(stripData.length>2400000){
-  stripUploadData=canvas.toDataURL("image/jpeg",0.89);
-  if(stripUploadData.length>2600000){
-   stripUploadData=canvas.toDataURL("image/jpeg",0.84);
+ // Preserve full-resolution JPEG quality longer; the server accepts up to 5 MB.
+ // Base64 adds roughly 33% overhead, so leave a small safety margin.
+ if(stripData.length>6100000){
+  stripUploadData=canvas.toDataURL("image/jpeg",0.92);
+  if(stripUploadData.length>6500000){
+   stripUploadData=canvas.toDataURL("image/jpeg",0.89);
   }
  }else{
   stripUploadData=stripData;
