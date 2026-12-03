@@ -2306,6 +2306,7 @@ async function startSession(){
  updateMirrorButton();
 
  const btn=document.getElementById("captureBtn");
+ document.getElementById("frameCropRange").disabled=true;
  btn.disabled=true;
  document.getElementById("switchBtn").disabled=true;
  document.getElementById("cameraMirrorBtn").disabled=true;
@@ -2356,6 +2357,7 @@ async function startSession(){
   if(mySession===sessionToken){
    document.getElementById("status").textContent="CAPTURE ERROR";
    busy=false;
+ document.getElementById("frameCropRange").disabled=false;
    btn.disabled=false;
    document.getElementById("switchBtn").disabled=false;
    updateFrontZoomUI();
@@ -2403,6 +2405,8 @@ async function captureCrispSourceFrame(){
     bsh=Math.round(bw/boxRatio);
     bsy=Math.round((bh-bsh)/2);
    }
+   const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
+   bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=hiCropW; bsh=hiCropH;
    if(bsw>sw){
     const hiCanvas=document.createElement("canvas");
     hiCanvas.width=bsw;
