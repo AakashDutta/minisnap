@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -372,6 +371,16 @@ h1 {
 .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions-row--transform { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions-row--transform #mirrorBtn { grid-column: 1 / -1; }
+
+.capture-timer-control { margin: 8px 0 12px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
+.capture-timer-label { display: block; margin-bottom: 8px; font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .12em; color: var(--ink-2); }
+.capture-timer-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.capture-timer-options .secondary { padding: 10px; }
+.capture-timer-options .secondary.is-active { background: var(--pastel-sage); border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.rear-zoom-control { display: grid; gap: 8px; padding: 12px; margin-top: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
+.rear-zoom-control[hidden] { display: none !important; }
+.rear-zoom-head { display: flex; justify-content: space-between; gap: 8px; font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .08em; color: var(--ink-2); }
+#rearZoomRange { width: 100%; accent-color: var(--ink); }
 
 /* Home Screen */
 .home-hero {
@@ -1572,6 +1581,13 @@ footer {
   <div class="preview-grid" id="miniGrid" style="display:none"></div>
 
   <div class="actions">
+   <div class="capture-timer-control" aria-label="Photo countdown settings">
+    <span class="capture-timer-label">COUNTDOWN BEFORE EACH PHOTO</span>
+    <div class="capture-timer-options" role="group" aria-label="Select photo timer">
+     <button class="secondary" type="button" id="timer5Btn" onclick="setCaptureTimer(5)" aria-pressed="false">5 SECONDS</button>
+     <button class="secondary is-active" type="button" id="timer10Btn" onclick="setCaptureTimer(10)" aria-pressed="true">10 SECONDS</button>
+    </div>
+   </div>
    <button class="primary" id="captureBtn" onclick="startSession()" disabled>
     CAPTURE 4 FRAMES
    </button>
@@ -1582,6 +1598,10 @@ footer {
     <button class="secondary" id="cameraMirrorBtn" onclick="toggleCameraMirror()" aria-pressed="false" disabled>
      ⇄ &nbsp; MIRROR: OFF
     </button>
+   </div>
+   <div class="rear-zoom-control" id="rearZoomControl" hidden>
+    <div class="rear-zoom-head"><label for="rearZoomRange">REAR CAMERA ZOOM</label><span id="rearZoomValue">1.0×</span></div>
+    <input id="rearZoomRange" type="range" min="1" max="1" step="0.1" value="1" oninput="queueRearZoom(this.value)" disabled>
    </div>
    <div class="actions-row">
     <button class="secondary" id="switchBtn" onclick="switchCamera()" disabled>
@@ -1703,6 +1723,7 @@ const EDGE_URL=SUPABASE_URL+"/functions/v1/minisnap";
 let currentGuestLink="";
 let currentGuestImage="";
 let boothToken="";
+let pendingUploadToken="";
 
 const video=document.getElementById("video");
 const pixelPreviewCanvas=document.getElementById("pixelPreviewCanvas");
@@ -1714,8 +1735,10 @@ const flash=document.getElementById("flash");
 const IDENTITY_TRANSFORM={a:1,b:0,c:0,d:1};
 let stream=null;
 let facing="user";
-let frontZoomMode="1x";
-let frontZoomLabel="1×";
+let captureTimerSeconds=10;
+let rearZoomTimer=null;
+let frontZoomMode="0.5x";
+let frontZoomLabel="0.5×";
 let frontMirror=false;
 let activeFrontDeviceId="";
 let rawCaptures=[];
@@ -2014,8 +2037,49 @@ function syncPixelPreviewLoop(){
  }
 }
 
+function updateCaptureTimerUI(){
+ const five=document.getElementById("timer5Btn");
+ const ten=document.getElementById("timer10Btn");
+ if(!five||!ten)return;
+ five.classList.toggle("is-active",captureTimerSeconds===5);
+ ten.classList.toggle("is-active",captureTimerSeconds===10);
+ five.setAttribute("aria-pressed",String(captureTimerSeconds===5));
+ ten.setAttribute("aria-pressed",String(captureTimerSeconds===10));
+}
+function setCaptureTimer(seconds){
+ if(busy||![5,10].includes(Number(seconds)))return;
+ captureTimerSeconds=Number(seconds);updateCaptureTimerUI();
+}
+function updateRearZoomUI(){
+ const control=document.getElementById("rearZoomControl");
+ const range=document.getElementById("rearZoomRange");
+ const label=document.getElementById("rearZoomValue");
+ if(!control||!range||!label)return;
+ const track=stream?.getVideoTracks?.()[0];
+ const zoom=track?.getCapabilities?.()?.zoom;
+ if(facing!=="environment"||!zoom||!Number.isFinite(zoom.max)||zoom.max<=zoom.min){control.hidden=true;range.disabled=true;return;}
+ const settings=track.getSettings?.()||{};
+ const min=Number(zoom.min??1),max=Number(zoom.max??1);
+ range.min=String(min);range.max=String(max);range.step=String(Math.max((max-min)/100,0.1));
+ range.value=String(Math.min(max,Math.max(min,Number(settings.zoom??min))));
+ range.disabled=false;control.hidden=false;label.textContent=Number(range.value).toFixed(1)+"×";
+}
+function queueRearZoom(value){
+ const range=document.getElementById("rearZoomRange"),label=document.getElementById("rearZoomValue");
+ if(facing!=="environment"||!range||range.disabled)return;
+ const zoom=Number(value);if(!Number.isFinite(zoom))return;
+ label.textContent=zoom.toFixed(1)+"×";
+ if(rearZoomTimer)clearTimeout(rearZoomTimer);
+ rearZoomTimer=setTimeout(async()=>{
+  const track=stream?.getVideoTracks?.()[0];if(!track||facing!=="environment")return;
+  try{await track.applyConstraints({advanced:[{zoom}]});}
+  catch(e){console.info("Rear camera zoom is not available at this level:",e);updateRearZoomUI();}
+ },100);
+}
+
 async function openCamera(){
  showScreen("cameraScreen");
+ updateCaptureTimerUI();
  cameraBox.dataset.look=filter;
  document.getElementById("hudFilterLabel").textContent=filterLabel.toUpperCase();
  document.getElementById("instruction").textContent="Find your pose. First frame up next.";
@@ -2222,6 +2286,7 @@ async function startCamera({deviceIdOverride=null}={}){
   document.getElementById("status").textContent="● READY";
  }
  updateCameraMirrorUI();
+ updateRearZoomUI();
 
  syncPixelPreviewLoop();
 }
@@ -2272,7 +2337,7 @@ async function startSession(){
    if(mySession!==sessionToken)return;
    document.getElementById("instruction").textContent="Frame "+(i+1)+" of 4 — hold your pose.";
 
-   for(let n=10;n>=1;n--){
+   for(let n=captureTimerSeconds;n>=1;n--){
     if(mySession!==sessionToken)return;
     countdown.style.display="flex";
     countdown.textContent=n;
@@ -2519,6 +2584,7 @@ async function takePhoto(){
 
 function resetShareUI(){
  currentGuestLink="";
+ pendingUploadToken="";
  document.getElementById("qrCode").innerHTML='<span class="small-copy">QR code appears here.</span>';
  document.getElementById("copyLinkBtn").disabled=true;
  document.getElementById("shareBtn").textContent="CREATE QR CODE \u00A0 ↗";
@@ -3283,47 +3349,46 @@ async function edgeRequest(action,{method="GET",body=null,adminKey="",boothToken
  }finally{clearTimeout(timeout);}
 }
 
+function renderGuestQr(){
+ if(typeof QRCode==="undefined")throw new Error("QR generator did not load. Check internet and reload the booth page.");
+ const qr=document.getElementById("qrCode");qr.innerHTML="";
+ new QRCode(qr,{text:currentGuestLink,width:190,height:190,colorDark:"#09090b",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});
+ document.getElementById("copyLinkBtn").disabled=false;
+}
+
 async function shareStrip(){
  if(!stripData)return;
- const btn=document.getElementById("shareBtn");
- const status=document.getElementById("shareStatus");
- btn.disabled=true;
- btn.textContent="UPLOADING…";
- status.classList.add("uploading");
- status.textContent="Preparing your private photo link. Keep this screen open…";
- document.getElementById("qrCode").innerHTML="";
- document.getElementById("copyLinkBtn").disabled=true;
+ const btn=document.getElementById("shareBtn"),status=document.getElementById("shareStatus");
+ btn.disabled=true;btn.textContent="PREPARING…";status.classList.add("uploading");
+ document.getElementById("qrCode").innerHTML="";document.getElementById("copyLinkBtn").disabled=true;
  try{
   if(!boothToken){
    const pin=prompt("Enter the 8-digit MiniSnap booth PIN:");
    if(!pin)throw new Error("Upload cancelled. Your photo is still saved on this booth screen.");
    status.textContent="Verifying booth PIN…";
-   const auth=await edgeRequest("booth-auth",{method:"POST",body:{pin}});
-   boothToken=auth.boothToken;
+   const auth=await edgeRequest("booth-auth",{method:"POST",body:{pin}});boothToken=auth.boothToken;
   }
-  status.textContent="Uploading your photo securely… This usually takes a few seconds.";
-  const result=await edgeRequest("create",{
-   method:"POST",boothToken,
-   body:{image:stripUploadData||stripData}
-  });
-  currentGuestLink=location.origin+location.pathname+"?guest="+encodeURIComponent(result.token);
-  if(typeof QRCode==="undefined")throw new Error("QR generator did not load. Check internet and reload the booth page.");
-  new QRCode(document.getElementById("qrCode"),{
-   text:currentGuestLink,width:190,height:190,colorDark:"#09090b",colorLight:"#ffffff",
-   correctLevel:QRCode.CorrectLevel.M
-  });
-  document.getElementById("copyLinkBtn").disabled=false;
-  document.getElementById("shareExpiry").textContent="Link expires: "+new Date(result.expiresAt).toLocaleString();
-  status.textContent="Ready! Ask the guest to scan this QR code with their phone camera.";
+  if(!pendingUploadToken){
+   status.textContent="Creating your private QR link…";
+   const reservation=await edgeRequest("reserve",{method:"POST",boothToken,body:{}});
+   pendingUploadToken=reservation.token;
+   currentGuestLink=location.origin+location.pathname+"?guest="+encodeURIComponent(pendingUploadToken);
+   renderGuestQr();
+   document.getElementById("shareExpiry").textContent="Link expires: "+new Date(reservation.expiresAt).toLocaleString();
+  }else{
+   currentGuestLink=location.origin+location.pathname+"?guest="+encodeURIComponent(pendingUploadToken);renderGuestQr();
+  }
+  status.textContent="QR ready. Uploading the photo securely; guests who scan now will see it load automatically.";
+  btn.textContent="UPLOADING PHOTO…";
+  await edgeRequest("create",{method:"POST",boothToken,body:{token:pendingUploadToken,image:stripUploadData||stripData}});
+  pendingUploadToken="";
+  status.textContent="Ready! The photo is uploaded. Guests can scan the QR code now.";
   btn.textContent="CREATE ANOTHER QR";
  }catch(e){
   if(e.message==="Booth session expired. Enter the booth PIN again.")boothToken="";
-  status.textContent=e.message+" Your photo remains on this device. You can safely retry.";
+  status.textContent=e.message+" The QR link is retained; tap RETRY UPLOAD after resolving the issue.";
   btn.textContent="RETRY UPLOAD";
- }finally{
-  status.classList.remove("uploading");
-  btn.disabled=false;
- }
+ }finally{status.classList.remove("uploading");btn.disabled=false;}
 }
 
 async function copyGuestLink(){
@@ -3341,21 +3406,20 @@ async function openGuest(token){
  document.getElementById("guestImage").style.display="none";
  document.getElementById("guestExpiry").textContent="Loading your private photo…";
  try{
-  const response=await fetch(EDGE_URL+"?action=guest&token="+encodeURIComponent(token),{
-   headers:{"apikey":SUPABASE_PUBLISHABLE_KEY}
-  });
-  const result=await response.json();
-  if(!response.ok)throw new Error(result.error||"This photo link is unavailable.");
+  let response=null,result=null;
+  for(let attempt=0;attempt<45;attempt++){
+   response=await fetch(EDGE_URL+"?action=guest&token="+encodeURIComponent(token),{headers:{"apikey":SUPABASE_PUBLISHABLE_KEY}});
+   result=await response.json().catch(()=>({error:"The server returned an unreadable response."}));
+   if(response.status===202&&result.processing){document.getElementById("guestExpiry").textContent="Your photo is still uploading. This page will update automatically…";await delay(1000);continue;}
+   break;
+  }
+  if(response?.status===202&&result?.processing)throw new Error("Your photo is taking longer than expected to upload. Keep this page open or scan again shortly.");
+  if(!response?.ok)throw new Error(result?.error||"This photo link is unavailable.");
   currentGuestImage=result.imageUrl;
-  const img=document.getElementById("guestImage");
-  img.src=result.imageUrl;
-  img.style.display="block";
-  document.getElementById("guestDownload").href=result.downloadUrl;
+  const img=document.getElementById("guestImage");img.src=result.imageUrl;img.style.display="block";
+  document.getElementById("guestDownload").href=result.downloadUrl;document.getElementById("guestDownload").style.display="block";
   document.getElementById("guestExpiry").textContent="Private link expires: "+new Date(result.expiresAt).toLocaleString();
- }catch(e){
-  document.getElementById("guestExpiry").textContent=e.message;
-  document.getElementById("guestDownload").style.display="none";
- }
+ }catch(e){document.getElementById("guestExpiry").textContent=e.message;document.getElementById("guestDownload").style.display="none";}
 }
 
 async function guestDownloadStrip(){
@@ -3391,21 +3455,27 @@ function openAdmin(){
 }
 
 async function loadAdmin(){
- const key=document.getElementById("adminKey").value.trim();
- const status=document.getElementById("adminStatus");
- status.textContent="Loading sessions…";
+ const key=document.getElementById("adminKey").value.trim(),status=document.getElementById("adminStatus");
+ status.textContent="Loading recent photos…";
  try{
   const data=await edgeRequest("admin",{adminKey:key});
-  status.textContent=data.sessions.length+" recent sessions";
-  const host=document.getElementById("adminSessions");
-  host.innerHTML="";
+  status.textContent=data.sessions.length+" recent photo sessions (up to 150)";
+  const host=document.getElementById("adminSessions");host.innerHTML="";
   data.sessions.forEach(session=>{
-   const row=document.createElement("div");
-   row.className="session-row";
+   const row=document.createElement("div");row.className="session-row";
+   const title=document.createElement("strong");title.textContent=new Date(session.created_at).toLocaleString();row.appendChild(title);
+   const meta=document.createElement("div");
    const accessed=session.last_accessed_at?"Guest opened link: "+new Date(session.last_accessed_at).toLocaleString():"Not opened yet";
-   row.innerHTML="<strong>"+new Date(session.created_at).toLocaleString()+"</strong><br>"+accessed+
-    "<br>Guest opens: "+session.guest_access_count+
-    " · Expires: "+new Date(session.expires_at).toLocaleString();
+   meta.textContent=accessed+" · Guest opens: "+(session.guest_access_count??0)+" · Expires: "+new Date(session.expires_at).toLocaleString();row.appendChild(meta);
+   if(session.photoUrl){
+    const preview=document.createElement("img");preview.src=session.photoUrl;preview.alt="MiniSnap photo taken "+new Date(session.created_at).toLocaleString();preview.loading="lazy";
+    preview.style.cssText="display:block;max-width:160px;max-height:240px;object-fit:contain;margin:10px 0;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface-2);";row.appendChild(preview);
+    const open=document.createElement("a");open.href=session.photoUrl;open.target="_blank";open.rel="noopener noreferrer";open.textContent="VIEW FULL PHOTO ↗";
+    open.style.cssText="display:inline-block;color:var(--ink);font:600 10px 'JetBrains Mono',monospace;letter-spacing:.08em;text-decoration:underline;margin:2px 0 8px;";row.appendChild(open);
+   }else{
+    const pending=document.createElement("div");
+    pending.textContent=session.status==="uploading"?"Photo upload in progress…":session.status==="failed"?"Photo upload failed. Ask the booth operator to retry.":"Photo preview unavailable.";row.appendChild(pending);
+   }
    host.appendChild(row);
   });
  }catch(e){status.textContent=e.message;}
@@ -3431,8 +3501,8 @@ function retake(){
  updateMirrorButton();
  busy=false;
  facing="user";
- frontZoomMode="1x";
- frontZoomLabel="1×";
+ frontZoomMode="0.5x";
+ frontZoomLabel="0.5×";
  frontMirror=false;
  activeFrontDeviceId="";
 
@@ -3454,8 +3524,8 @@ function goHome(){
  stripUploadData=null;
  userTransform={...IDENTITY_TRANSFORM};
  updateMirrorButton();
- frontZoomMode="1x";
- frontZoomLabel="1×";
+ frontZoomMode="0.5x";
+ frontZoomLabel="0.5×";
  frontMirror=false;
  activeFrontDeviceId="";
  resetShareUI();
@@ -3474,4 +3544,3 @@ renderFilterPreviews();
 
 </body>
 </html>
-```
