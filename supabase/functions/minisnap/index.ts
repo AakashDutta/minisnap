@@ -115,16 +115,34 @@ Deno.serve(async (req) => {
       }
 
       const body = await req.json();
-      const token = String(body.token ?? "");
-      if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Invalid upload reservation. Create a new QR code." }, 400);
-      const tokenHash = await sha256(token);
-      const { data: session, error: sessionError } = await db.from("photo_sessions")
-        .select("id,storage_path,expires_at,status")
-        .eq("token_hash", tokenHash).maybeSingle();
-      if (sessionError || !session || new Date(session.expires_at).getTime() <= Date.now()) {
-        return json({ error: "This upload reservation has expired. Create a new QR code." }, 404);
+      let token = String(body.token ?? "");
+      let session: { id: string; storage_path: string; expires_at: string; status: string } | null = null;
+
+      if (token) {
+        if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Invalid upload reservation. Create a new QR code." }, 400);
+        const tokenHash = await sha256(token);
+        const { data, error: sessionError } = await db.from("photo_sessions")
+          .select("id,storage_path,expires_at,status")
+          .eq("token_hash", tokenHash).maybeSingle();
+        if (sessionError || !data || new Date(data.expires_at).getTime() <= Date.now()) {
+          return json({ error: "This upload reservation has expired. Create a new QR code." }, 404);
+        }
+        session = data;
+      } else {
+        // Backward compatibility for the existing main-branch frontend, which uploads without a reservation.
+        token = hex(crypto.getRandomValues(new Uint8Array(32)));
+        const tokenHash = await sha256(token);
+        const id = crypto.randomUUID();
+        const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        const storagePath = `${id}.jpg`;
+        const { error: insertError } = await db.from("photo_sessions").insert({
+          id, token_hash: tokenHash, storage_path: storagePath, expires_at: expiresAt, status: "uploading",
+        });
+        if (insertError) return json({ error: insertError.message }, 500);
+        session = { id, storage_path: storagePath, expires_at: expiresAt, status: "uploading" };
       }
-      if (!["uploading", "failed", "ready"].includes(session.status)) {
+
+      if (!session || !["uploading", "failed", "ready"].includes(session.status)) {
         return json({ error: "This photo session cannot be uploaded." }, 409);
       }
 
