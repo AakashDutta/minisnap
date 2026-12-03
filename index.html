@@ -377,10 +377,6 @@ h1 {
 .capture-timer-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .capture-timer-options .secondary { padding: 10px; }
 .capture-timer-options .secondary.is-active { background: var(--pastel-sage); border: 1.5px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
-.rear-zoom-control { display: grid; gap: 8px; padding: 12px; margin-top: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); }
-.rear-zoom-control[hidden] { display: none !important; }
-.rear-zoom-head { display: flex; justify-content: space-between; gap: 8px; font: 600 10px 'JetBrains Mono', monospace; letter-spacing: .08em; color: var(--ink-2); }
-#rearZoomRange { width: 100%; accent-color: var(--ink); }
 
 /* Home Screen */
 .home-hero {
@@ -816,7 +812,6 @@ h1 {
  overflow: hidden;
  position: relative;
  isolation: isolate;
- --frame-crop-zoom: 1;
 }
 
 /* Native <video>: upright, crisp, mirrored ONLY when front mirror toggle is active */
@@ -827,14 +822,12 @@ h1 {
  height: 100%;
  object-fit: cover;
  display: block;
- transform: scale(var(--frame-crop-zoom,1));
- transform-origin: center center;
  transition: filter 0.25s ease;
  z-index: 1;
 }
 
 #cameraScreen #video.is-selfie {
- transform: scale(var(--frame-crop-zoom,1)) scaleX(-1);
+ transform: scaleX(-1);
 }
 
 /* Zero-lag GPU-upscaled adaptive Minecraft v2 live viewfinder */
@@ -845,8 +838,6 @@ h1 {
  height: 100%;
  display: none;
  object-fit: cover;
- transform: scale(var(--frame-crop-zoom,1));
- transform-origin: center center;
  image-rendering: -moz-crisp-edges;
  image-rendering: crisp-edges;
  image-rendering: pixelated;
@@ -855,7 +846,7 @@ h1 {
 }
 
 #cameraScreen #pixelPreviewCanvas.is-selfie {
- transform: scale(var(--frame-crop-zoom,1)) scaleX(-1);
+ transform: scaleX(-1);
 }
 
 .camera-box[data-look="pixel"] #pixelPreviewCanvas.is-active {
@@ -1574,11 +1565,6 @@ footer {
    <span class="status" id="status">CONNECTING</span>
    <span class="status" id="captureCount">0 OF 4 PHOTOGRAPHS</span>
   </div>
-  <div class="rear-zoom-control" id="frameCropControl" style="display:block;margin:10px 0 14px">
-   <div class="rear-zoom-head"><label for="frameCropRange">LIVE BOOTH CROP</label><span id="frameCropValue">1.00×</span></div>
-   <input id="frameCropRange" type="range" min="1" max="1.6" step="0.05" value="1" oninput="setFrameCrop(this.value)" aria-label="Crop in on the live camera frame">
-   <div class="small-copy">Trim the sides of the live frame. The same crop is used for the live preview and all four photos.</div>
-  </div>
 
   <div class="progress">
    <div id="progressBar"></div>
@@ -1601,10 +1587,6 @@ footer {
     <button class="secondary" id="cameraMirrorBtn" onclick="toggleCameraMirror()" aria-pressed="false" disabled>
      ⇄ &nbsp; MIRROR: OFF
     </button>
-   </div>
-   <div class="rear-zoom-control" id="rearZoomControl" hidden>
-    <div class="rear-zoom-head"><label for="rearZoomRange">REAR CAMERA ZOOM</label><span id="rearZoomValue">1.0×</span></div>
-    <input id="rearZoomRange" type="range" min="1" max="1" step="0.1" value="1" oninput="queueRearZoom(this.value)" disabled>
    </div>
    <div class="actions-row">
     <button class="secondary" id="switchBtn" onclick="switchCamera()" disabled>
@@ -1739,10 +1721,6 @@ const IDENTITY_TRANSFORM={a:1,b:0,c:0,d:1};
 let stream=null;
 let facing="user";
 let captureTimerSeconds=10;
-let rearZoomTimer=null;
-let frontZoomMode="0.5x";
-let frontZoomLabel="MAX FOV";
-let frameCropZoom=1;
 let frontMirror=false;
 let activeFrontDeviceId="";
 let rawCaptures=[];
@@ -1791,7 +1769,7 @@ function updateCameraHud(){
   return;
  }
  const mirrorTag=frontMirror?"MIRROR":"STRAIGHT";
- hudCamera.textContent="SELFIE · "+mirrorTag+" · WIDEST VIEW"+resTag;
+ hudCamera.textContent="SELFIE · "+mirrorTag+resTag;
 }
 
 function applyLiveMirrorState(){
@@ -1827,18 +1805,8 @@ function toggleCameraMirror(){
  document.getElementById("status").textContent=frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT";
 }
 
-function updateFrontZoomUI(statusSuffix=""){
- if(statusSuffix)frontZoomLabel=statusSuffix;
- updateCameraHud();
-}
+function updateFrontZoomUI(){ updateCameraHud(); }
 
-function setFrameCrop(value){
- const next=Math.max(1,Math.min(1.6,Number(value)||1));
- frameCropZoom=next;
- cameraBox.style.setProperty("--frame-crop-zoom",String(next));
- const label=document.getElementById("frameCropValue");
- if(label)label.textContent=next.toFixed(2)+"×";
-}
 
 function updateStepper(id){
  const stepper=document.getElementById("stepper");
@@ -2005,8 +1973,6 @@ function renderLivePixelFrame(now){
   sy=Math.round((vh-sh)/2);
  }
 
- const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
- sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
 
  const pw=pixelPreviewCanvas.width;
  const ph=pixelPreviewCanvas.height;
@@ -2045,33 +2011,6 @@ function setCaptureTimer(seconds){
  if(busy||![5,10].includes(Number(seconds)))return;
  captureTimerSeconds=Number(seconds);updateCaptureTimerUI();
 }
-function updateRearZoomUI(){
- const control=document.getElementById("rearZoomControl");
- const range=document.getElementById("rearZoomRange");
- const label=document.getElementById("rearZoomValue");
- if(!control||!range||!label)return;
- const track=stream?.getVideoTracks?.()[0];
- const zoom=track?.getCapabilities?.()?.zoom;
- if(facing!=="environment"||!zoom||!Number.isFinite(zoom.max)||zoom.max<=zoom.min){control.hidden=true;range.disabled=true;return;}
- const settings=track.getSettings?.()||{};
- const min=Number(zoom.min??1),max=Number(zoom.max??1);
- range.min=String(min);range.max=String(max);range.step=String(Math.max((max-min)/100,0.1));
- range.value=String(Math.min(max,Math.max(min,Number(settings.zoom??min))));
- range.disabled=false;control.hidden=false;label.textContent=Number(range.value).toFixed(1)+"×";
-}
-function queueRearZoom(value){
- const range=document.getElementById("rearZoomRange"),label=document.getElementById("rearZoomValue");
- if(facing!=="environment"||!range||range.disabled)return;
- const zoom=Number(value);if(!Number.isFinite(zoom))return;
- label.textContent=zoom.toFixed(1)+"×";
- if(rearZoomTimer)clearTimeout(rearZoomTimer);
- rearZoomTimer=setTimeout(async()=>{
-  const track=stream?.getVideoTracks?.()[0];if(!track||facing!=="environment")return;
-  try{await track.applyConstraints({advanced:[{zoom}]});}
-  catch(e){console.info("Rear camera zoom is not available at this level:",e);updateRearZoomUI();}
- },100);
-}
-
 async function openCamera(){
  showScreen("cameraScreen");
  updateCaptureTimerUI();
@@ -2093,184 +2032,24 @@ async function openCamera(){
  }
 }
 
-async function findUltraWideFrontDevice(currentDeviceId=""){
- if(!navigator.mediaDevices?.enumerateDevices)return null;
- try{
-  const devices=await navigator.mediaDevices.enumerateDevices();
-  const videoInputs=devices.filter(d=>d.kind==="videoinput"&&d.label);
-  return videoInputs.find(d=>{
-   if(d.deviceId===currentDeviceId)return false;
-   const lbl=d.label.toLowerCase();
-   const looksFront=/front|user|selfie|facing front/.test(lbl)||!/back|rear|environment/.test(lbl);
-   const looksWide=/ultra|wide|0\.5/.test(lbl);
-   return looksFront&&looksWide;
-  })||null;
- }catch(e){
-  return null;
- }
-}
-
-async function upgradeTrackResolution(track,{preferWide=false}={}){
- if(!track?.getCapabilities||!track?.applyConstraints)return;
- try{
-  const caps=track.getCapabilities();
-  const settings=track.getSettings?.()||{};
-  const curMin=Math.min(settings.width||0,settings.height||0);
-
-  const adv=[];
-  if(caps.focusMode?.includes("continuous"))adv.push({focusMode:"continuous"});
-  if(caps.exposureMode?.includes("continuous"))adv.push({exposureMode:"continuous"});
-  if(caps.whiteBalanceMode?.includes("continuous"))adv.push({whiteBalanceMode:"continuous"});
-  if(adv.length)await track.applyConstraints({advanced:adv}).catch(()=>{});
-
-  // Upgrade sub-1080p streams without altering an already crisp 1080p+ 4:3 iPhone camera mode
-  if(curMin<1080){
-   const maxW=caps.width?.max||1920;
-   const maxH=caps.height?.max||1440;
-   const capLong=Math.max(maxW,maxH);
-   const capShort=Math.min(maxW,maxH);
-   const targetLong=Math.min(capLong,preferWide?2560:1920);
-   const targetShort=Math.min(capShort,preferWide?1920:1440);
-   const isLandscape=(settings.width||maxW)>=(settings.height||maxH);
-   await track.applyConstraints({
-    width:{ideal:isLandscape?targetLong:targetShort},
-    height:{ideal:isLandscape?targetShort:targetLong},
-    frameRate:{ideal:30}
-   });
-  }
- }catch(e){
-  console.info("High-res track constraint skipped:",e);
- }
-}
-
-async function applyFrontZoom(mode,{allowDeviceSwitch=true}={}){
- if(facing!=="user"||!stream)return;
- const track=stream.getVideoTracks()[0];
- if(!track)return;
-
- const capabilities=track.getCapabilities?.();
- const settings=track.getSettings?.()||{};
- const wantWide=(mode==="0.5x");
-
- // 1. Native hardware zoom constraint (true 0.5x or closest wide < 1x)
- if(capabilities?.zoom && capabilities.zoom.min<1){
-  try{
-   const targetZoom=wantWide
-    ? Math.max(capabilities.zoom.min,0.5)
-    : Math.min(capabilities.zoom.max,Math.max(capabilities.zoom.min,1));
-   await track.applyConstraints({advanced:[{zoom:targetZoom}]});
-   const actual=track.getSettings?.()?.zoom??targetZoom;
-   const label=Number(actual).toFixed(1).replace(/\.0$/,"")+"×";
-   updateFrontZoomUI(label);
-   document.getElementById("status").textContent=wantWide?("● READY · "+label+" WIDE"):"● READY · 1×";
-   return;
-  }catch(e){
-   console.info("Hardware zoom constraint failed, checking alternate front lenses.",e);
-  }
- }
-
- // 2. Separate ultra-wide front camera device
- if(allowDeviceSwitch){
-  if(wantWide){
-   const wideCam=await findUltraWideFrontDevice(settings.deviceId||"");
-   if(wideCam){
-    activeFrontDeviceId=wideCam.deviceId;
-    await startCamera({deviceIdOverride:wideCam.deviceId});
-    updateFrontZoomUI("0.5×");
-    document.getElementById("status").textContent="● READY · 0.5× WIDE LENS";
-    return;
-   }
-  }else if(activeFrontDeviceId){
-   activeFrontDeviceId="";
-   await startCamera({deviceIdOverride:""});
-   updateFrontZoomUI("1×");
-   document.getElementById("status").textContent="● READY · 1×";
-   return;
-  }
- }
-
- // 3. Uncropped full-sensor FOV fallback when hardware lacks < 1x zoom
- if(wantWide){
-  await upgradeTrackResolution(track,{preferWide:true});
-  updateFrontZoomUI("MAX FOV");
-  document.getElementById("status").textContent="● 0.5× NOT EXPOSED · USING MAX FRONT FOV";
- }else{
-  updateFrontZoomUI("1×");
-  document.getElementById("status").textContent="● READY · 1×";
- }
-}
-
-async function startCamera({deviceIdOverride=null}={}){
- if(!navigator.mediaDevices?.getUserMedia){
-  throw new Error("Secure HTTPS connection required.");
- }
-
+async function startCamera(){
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error("Secure HTTPS connection required.");
  stopPixelPreview();
- if(stream){
-  stream.getTracks().forEach(t=>t.stop());
-  stream=null;
- }
-
- const useWideConstraints=(facing==="user"&&frontZoomMode==="0.5x");
- const wantLandscapeHint=(window.innerWidth>window.innerHeight);
- const idealLong=useWideConstraints?2560:1920;
- const idealShort=useWideConstraints?1920:1440;
-
- let videoConstraints;
- if(deviceIdOverride){
-  videoConstraints={deviceId:{exact:deviceIdOverride}};
- }else if(facing==="user"&&activeFrontDeviceId&&frontZoomMode==="0.5x"){
-  videoConstraints={deviceId:{exact:activeFrontDeviceId}};
- }else{
-  videoConstraints={facingMode:{ideal:facing}};
- }
-
- videoConstraints.width={ideal:wantLandscapeHint?idealLong:idealShort};
- videoConstraints.height={ideal:wantLandscapeHint?idealShort:idealLong};
- videoConstraints.frameRate={ideal:30};
- // Prefer the camera’s uncropped native sensor output where the browser supports it.
- videoConstraints.resizeMode={ideal:"none"};
-
- try{
-  stream=await navigator.mediaDevices.getUserMedia({
-   audio:false,
-   video:videoConstraints
-  });
- }catch(err){
-  stream=await navigator.mediaDevices.getUserMedia({
-   audio:false,
-   video:{facingMode:{ideal:facing},resizeMode:{ideal:"none"}}
-  });
-  activeFrontDeviceId="";
- }
-
- const track=stream.getVideoTracks()[0];
- if(track)await upgradeTrackResolution(track,{preferWide:useWideConstraints});
-
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+ // Use the browser's native camera feed without digital zoom, crop, or lens switching.
+ stream=await navigator.mediaDevices.getUserMedia({
+  audio:false,
+  video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}}
+ });
  video.srcObject=stream;
  await video.play();
-
- const isSelfie=(facing==="user");
  applyLiveMirrorState();
-
  document.getElementById("placeholder").style.display="none";
  document.getElementById("captureBtn").disabled=false;
  document.getElementById("switchBtn").disabled=false;
-
- if(isSelfie){
-  if(frontZoomMode==="0.5x"){
-   await applyFrontZoom("0.5x",{allowDeviceSwitch:deviceIdOverride===null});
-  }else{
-   updateFrontZoomUI("1×");
-   document.getElementById("status").textContent=frontMirror?"● READY · MIRROR ON":"● READY · STRAIGHT TEXT";
-  }
- }else{
-  updateFrontZoomUI();
-  document.getElementById("status").textContent="● READY";
- }
+ document.getElementById("status").textContent=frontMirror&&facing==="user"?"● READY · MIRROR ON":"● READY";
  updateCameraMirrorUI();
- updateRearZoomUI();
-
+ updateCameraHud();
  syncPixelPreviewLoop();
 }
 
@@ -2303,7 +2082,6 @@ async function startSession(){
  updateMirrorButton();
 
  const btn=document.getElementById("captureBtn");
- document.getElementById("frameCropRange").disabled=true;
  btn.disabled=true;
  document.getElementById("switchBtn").disabled=true;
  document.getElementById("cameraMirrorBtn").disabled=true;
@@ -2354,7 +2132,6 @@ async function startSession(){
   if(mySession===sessionToken){
    document.getElementById("status").textContent="CAPTURE ERROR";
    busy=false;
-   document.getElementById("frameCropRange").disabled=false;
    btn.disabled=false;
    document.getElementById("switchBtn").disabled=false;
    updateFrontZoomUI();
@@ -2364,7 +2141,6 @@ async function startSession(){
  }
 
  busy=false;
- document.getElementById("frameCropRange").disabled=false;
 }
 
 // Fast center-weighted Laplacian sharpness check so motion-blurred frames are rejected
@@ -2413,8 +2189,6 @@ async function captureCrispSourceFrame(){
   sy=Math.round((vh-sh)/2);
  }
 
- const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
- sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=Math.round(cropW); sh=Math.round(cropH);
 
  const track=stream?.getVideoTracks?.()[0];
  if(track && typeof ImageCapture!=="undefined"){
@@ -2436,8 +2210,6 @@ async function captureCrispSourceFrame(){
      bsh=Math.round(bw/boxRatio);
      bsy=Math.round((bh-bsh)/2);
     }
-    const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
-    bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=Math.round(hiCropW); bsh=Math.round(hiCropH);
     if(bsw>=sw*1.15){
      const hiCanvas=document.createElement("canvas");
      hiCanvas.width=bsw;
@@ -3620,8 +3392,6 @@ function retake(){
  updateMirrorButton();
  busy=false;
  facing="user";
- frontZoomMode="0.5x";
- frontZoomLabel="0.5×";
  frontMirror=false;
  activeFrontDeviceId="";
 
@@ -3643,8 +3413,6 @@ function goHome(){
  stripUploadData=null;
  userTransform={...IDENTITY_TRANSFORM};
  updateMirrorButton();
- frontZoomMode="0.5x";
- frontZoomLabel="0.5×";
  frontMirror=false;
  activeFrontDeviceId="";
  resetShareUI();
