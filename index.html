@@ -2051,12 +2051,6 @@ function updateRearZoomUI(){
  const range=document.getElementById("rearZoomRange");
  const label=document.getElementById("rearZoomValue");
  if(!control||!range||!label)return;
- const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
- sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
-
- const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
- sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
-
  const track=stream?.getVideoTracks?.()[0];
  const zoom=track?.getCapabilities?.()?.zoom;
  if(facing!=="environment"||!zoom||!Number.isFinite(zoom.max)||zoom.max<=zoom.min){control.hidden=true;range.disabled=true;return;}
@@ -2367,6 +2361,7 @@ async function startSession(){
  }
 
  busy=false;
+ document.getElementById("frameCropRange").disabled=false;
 }
 
 // High-resolution frame capture matching the exact 3:4 viewfinder crop.
@@ -2385,6 +2380,9 @@ async function captureCrispSourceFrame(){
   sh=Math.round(vw/boxRatio);
   sy=Math.round((vh-sh)/2);
  }
+
+ const cropW=sw/frameCropZoom, cropH=sh/frameCropZoom;
+ sx+=(sw-cropW)/2; sy+=(sh-cropH)/2; sw=cropW; sh=cropH;
 
  const track=stream?.getVideoTracks?.()[0];
  if(sw<640 && track && typeof ImageCapture!=="undefined"){
@@ -2405,6 +2403,8 @@ async function captureCrispSourceFrame(){
     bsh=Math.round(bw/boxRatio);
     bsy=Math.round((bh-bsh)/2);
    }
+   const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
+   bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=hiCropW; bsh=hiCropH;
    const hiCropW=bsw/frameCropZoom, hiCropH=bsh/frameCropZoom;
    bsx+=(bsw-hiCropW)/2; bsy+=(bsh-hiCropH)/2; bsw=hiCropW; bsh=hiCropH;
    if(bsw>sw){
