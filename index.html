@@ -3358,8 +3358,8 @@ function renderGuestQr(){
 
 async function shareStrip(){
  if(!stripData)return;
- const btn=document.getElementById("shareBtn"),status=document.getElementById("shareStatus");
- btn.disabled=true;btn.textContent="PREPARING…";status.classList.add("uploading");
+ const btn=document.getElementById("shareBtn"),retryBtn=document.getElementById("retryShareBtn"),status=document.getElementById("shareStatus");
+ btn.disabled=true;if(retryBtn)retryBtn.disabled=true;btn.textContent="PREPARING…";status.classList.add("uploading");
  document.getElementById("qrCode").innerHTML="";document.getElementById("copyLinkBtn").disabled=true;
  try{
   if(!boothToken){
@@ -3388,7 +3388,7 @@ async function shareStrip(){
   if(e.message==="Booth session expired. Enter the booth PIN again.")boothToken="";
   status.textContent=e.message+" The QR link is retained; tap RETRY UPLOAD after resolving the issue.";
   btn.textContent="RETRY UPLOAD";
- }finally{status.classList.remove("uploading");btn.disabled=false;}
+ }finally{status.classList.remove("uploading");btn.disabled=false;if(retryBtn)retryBtn.disabled=false;}
 }
 
 async function copyGuestLink(){
