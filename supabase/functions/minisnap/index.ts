@@ -90,10 +90,44 @@ Deno.serve(async (req) => {
       return json({ ok: true, boothToken: payload + "." + signature, expiresIn: 43200 });
     }
 
+    if (action === "reserve" && req.method === "POST") {
+      const boothToken = req.headers.get("x-minisnap-booth") ?? "";
+      if (boothTokenSecret.length < 32 || !await validBoothToken(boothToken, boothTokenSecret)) {
+        return json({ error: "Booth session expired. Enter the booth PIN again." }, 401);
+      }
+
+      const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await sha256(token);
+      const id = crypto.randomUUID();
+      const storagePath = `${id}.jpg`;
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const { error: insertError } = await db.from("photo_sessions").insert({
+        id, token_hash: tokenHash, storage_path: storagePath, expires_at: expiresAt, status: "uploading",
+      });
+      if (insertError) return json({ error: insertError.message }, 500);
+      return json({ ok: true, token, expiresAt });
+    }
+
     if (action === "create" && req.method === "POST") {
       const boothToken = req.headers.get("x-minisnap-booth") ?? "";
-      if (boothTokenSecret.length < 32 || !await validBoothToken(boothToken, boothTokenSecret)) return json({ error: "Booth session expired. Enter the booth PIN again." }, 401);
+      if (boothTokenSecret.length < 32 || !await validBoothToken(boothToken, boothTokenSecret)) {
+        return json({ error: "Booth session expired. Enter the booth PIN again." }, 401);
+      }
+
       const body = await req.json();
+      const token = String(body.token ?? "");
+      if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Invalid upload reservation. Create a new QR code." }, 400);
+      const tokenHash = await sha256(token);
+      const { data: session, error: sessionError } = await db.from("photo_sessions")
+        .select("id,storage_path,expires_at,status")
+        .eq("token_hash", tokenHash).maybeSingle();
+      if (sessionError || !session || new Date(session.expires_at).getTime() <= Date.now()) {
+        return json({ error: "This upload reservation has expired. Create a new QR code." }, 404);
+      }
+      if (!["uploading", "failed", "ready"].includes(session.status)) {
+        return json({ error: "This photo session cannot be uploaded." }, 409);
+      }
+
       const dataUrl = String(body.image ?? "");
       const match = dataUrl.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
       if (!match) return json({ error: "A JPEG image is required." }, 400);
@@ -102,26 +136,20 @@ Deno.serve(async (req) => {
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 
-      const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
-      const token = hex(tokenBytes);
-      const tokenHash = await sha256(token);
-      const id = crypto.randomUUID();
-      const storagePath = `${id}.jpg`;
-      const { error: uploadError } = await db.storage.from("photo-strips").upload(storagePath, bytes, {
+      await db.from("photo_sessions").update({ status: "uploading" }).eq("id", session.id);
+      const { error: uploadError } = await db.storage.from("photo-strips").upload(session.storage_path, bytes, {
         contentType: "image/jpeg",
-        upsert: false,
+        upsert: true,
       });
-      if (uploadError) return json({ error: uploadError.message }, 500);
-
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-      const { error: insertError } = await db.from("photo_sessions").insert({
-        id, token_hash: tokenHash, storage_path: storagePath, expires_at: expiresAt,
-      });
-      if (insertError) {
-        await db.storage.from("photo-strips").remove([storagePath]);
-        return json({ error: insertError.message }, 500);
+      if (uploadError) {
+        await db.from("photo_sessions").update({ status: "failed" }).eq("id", session.id);
+        return json({ error: uploadError.message }, 500);
       }
-      return json({ ok: true, token, expiresAt });
+
+      const { error: readyError } = await db.from("photo_sessions")
+        .update({ status: "ready" }).eq("id", session.id);
+      if (readyError) return json({ error: "The photo uploaded, but the session status could not be updated. Tap retry to finish." }, 500);
+      return json({ ok: true, token, expiresAt: session.expires_at });
     }
 
     if (action === "guest" && req.method === "GET") {
@@ -129,10 +157,16 @@ Deno.serve(async (req) => {
       if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Invalid or expired MiniSnap link." }, 404);
       const tokenHash = await sha256(token);
       const { data: session, error } = await db.from("photo_sessions")
-        .select("id,storage_path,expires_at,guest_access_count")
+        .select("id,storage_path,expires_at,guest_access_count,status")
         .eq("token_hash", tokenHash).maybeSingle();
       if (error || !session || new Date(session.expires_at).getTime() <= Date.now()) {
         return json({ error: "This MiniSnap link has expired or is unavailable." }, 404);
+      }
+      if (session.status === "uploading") {
+        return json({ ok: false, processing: true, message: "Your photo is still uploading." }, 202);
+      }
+      if (session.status !== "ready") {
+        return json({ error: "The photo upload did not complete. Please ask the booth operator to retry." }, 409);
       }
       const { data: signed, error: signError } = await db.storage.from("photo-strips")
         .createSignedUrl(session.storage_path, 60 * 10);
@@ -148,14 +182,41 @@ Deno.serve(async (req) => {
       return json({ ok: true, imageUrl: signed.signedUrl, downloadUrl: download.signedUrl, expiresAt: session.expires_at });
     }
 
+
+
     if (action === "admin" && req.method === "GET") {
       if (!adminOk(req)) return json({ error: "Admin authorization failed." }, 401);
       const { data, error } = await db.from("photo_sessions")
-        .select("id,created_at,expires_at,last_accessed_at,guest_access_count")
-        .order("created_at", { ascending: false }).limit(100);
+        .select("id,storage_path,created_at,expires_at,last_accessed_at,guest_access_count,status")
+        .order("created_at", { ascending: false }).limit(150);
       if (error) return json({ error: error.message }, 500);
-      return json({ ok: true, sessions: data ?? [] });
+
+      const sessions = [];
+      const rows = data ?? [];
+      for (let offset = 0; offset < rows.length; offset += 25) {
+        const batch = await Promise.all(rows.slice(offset, offset + 25).map(async (session) => {
+          let photoUrl: string | null = null;
+          if (session.status === "ready") {
+            const { data: signed } = await db.storage.from("photo-strips")
+              .createSignedUrl(session.storage_path, 60 * 60);
+            photoUrl = signed?.signedUrl ?? null;
+          }
+          return {
+            id: session.id,
+            created_at: session.created_at,
+            expires_at: session.expires_at,
+            last_accessed_at: session.last_accessed_at,
+            guest_access_count: session.guest_access_count,
+            status: session.status,
+            photoUrl,
+          };
+        }));
+        sessions.push(...batch);
+      }
+      return json({ ok: true, sessions });
     }
+
+
 
     if (action === "delete-expired" && req.method === "POST") {
       if (!adminOk(req)) return json({ error: "Admin authorization failed." }, 401);
