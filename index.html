@@ -816,7 +816,7 @@ h1 {
  overflow: hidden;
  position: relative;
  isolation: isolate;
- --frame-crop-zoom: 0.85;
+ --frame-crop-zoom: 1;
 }
 
 /* Native <video>: upright, crisp, mirrored ONLY when front mirror toggle is active */
@@ -1575,9 +1575,9 @@ footer {
    <span class="status" id="captureCount">0 OF 4 PHOTOGRAPHS</span>
   </div>
   <div class="rear-zoom-control" id="frameCropControl" style="display:block;margin:10px 0 14px">
-   <div class="rear-zoom-head"><label for="frameCropRange">LIVE CAMERA FRAMING</label><span id="frameCropValue">0.85×</span></div>
-   <input id="frameCropRange" type="range" min="0.75" max="1.6" step="0.05" value="0.85" oninput="setFrameCrop(this.value)" aria-label="Zoom the live camera frame out or crop in">
-   <div class="small-copy">Slide left to zoom out or right to crop in. The same framing is used for the live preview and all four photos.</div>
+   <div class="rear-zoom-head"><label for="frameCropRange">LIVE BOOTH CROP</label><span id="frameCropValue">1.00×</span></div>
+   <input id="frameCropRange" type="range" min="1" max="1.6" step="0.05" value="1" oninput="setFrameCrop(this.value)" aria-label="Crop in on the live camera frame">
+   <div class="small-copy">Trim the sides of the live frame. The same crop is used for the live preview and all four photos.</div>
   </div>
 
   <div class="progress">
@@ -1742,7 +1742,7 @@ let captureTimerSeconds=10;
 let rearZoomTimer=null;
 let frontZoomMode="0.5x";
 let frontZoomLabel="MAX FOV";
-let frameCropZoom=0.85;
+let frameCropZoom=1;
 let frontMirror=false;
 let activeFrontDeviceId="";
 let rawCaptures=[];
@@ -1833,7 +1833,7 @@ function updateFrontZoomUI(statusSuffix=""){
 }
 
 function setFrameCrop(value){
- const next=Math.max(0.75,Math.min(1.6,Number(value)||0.85));
+ const next=Math.max(1,Math.min(1.6,Number(value)||1));
  frameCropZoom=next;
  cameraBox.style.setProperty("--frame-crop-zoom",String(next));
  const label=document.getElementById("frameCropValue");
@@ -2228,6 +2228,8 @@ async function startCamera({deviceIdOverride=null}={}){
  videoConstraints.width={ideal:wantLandscapeHint?idealLong:idealShort};
  videoConstraints.height={ideal:wantLandscapeHint?idealShort:idealLong};
  videoConstraints.frameRate={ideal:30};
+ // Prefer the camera’s uncropped native sensor output where the browser supports it.
+ videoConstraints.resizeMode={ideal:"none"};
 
  try{
   stream=await navigator.mediaDevices.getUserMedia({
@@ -2237,7 +2239,7 @@ async function startCamera({deviceIdOverride=null}={}){
  }catch(err){
   stream=await navigator.mediaDevices.getUserMedia({
    audio:false,
-   video:{facingMode:{ideal:facing}}
+   video:{facingMode:{ideal:facing},resizeMode:{ideal:"none"}}
   });
   activeFrontDeviceId="";
  }
