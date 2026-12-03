@@ -368,6 +368,8 @@ h1 {
 }
 
 .actions { display: grid; gap: 10px; margin-top: 14px; }
+.individual-download-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+.individual-download-grid .secondary { padding:11px 8px; font-size:13px; }
 .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions-row--transform { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions-row--transform #mirrorBtn { grid-column: 1 / -1; }
@@ -1612,6 +1614,13 @@ footer {
     <img id="resultImage" class="result-image" alt="Your MiniSnap photo strip" onclick="openLightbox(this.src)">
    </div>
    <span class="inspect-hint">Tap strip to inspect full HD</span>
+  </div>
+
+  <div class="card individual-download-card" style="margin:0">
+   <div class="card-title">YOUR FOUR FRAMES</div>
+   <p class="small-copy">Save each photo separately, with your selected filter and edits applied.</p>
+   <div class="individual-download-grid" id="individualDownloads"></div>
+   <p class="small-copy" id="individualDownloadStatus" role="status" aria-live="polite"></p>
   </div>
 
   <div class="actions" style="margin-top:0">
@@ -3181,6 +3190,7 @@ async function generateStrip(){
   if(candidate.length<=6500000)break;
  }
  document.getElementById("resultImage").src=stripData;
+ renderIndividualDownloadButtons();
 }
 
 function dataUrlToJpegFile(dataUrl,filename="MiniSnap-Memory.jpg"){
@@ -3219,6 +3229,42 @@ function downloadStrip(){
  if(!stripData){if(status)status.textContent="Your strip is not ready yet. Capture all four photos first.";return;}
  try{offerImageSave(dataUrlToJpegFile(stripData),status);}
  catch(e){if(status)status.textContent="Could not prepare the image. Please try again.";console.error("MiniSnap save failed:",e);}
+}
+
+function renderIndividualDownloadButtons(){
+ const host=document.getElementById("individualDownloads");
+ if(!host)return;
+ host.innerHTML="";
+ for(let i=0;i<rawCaptures.length;i++){
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="secondary";
+  button.textContent="↓ PHOTO 0"+(i+1);
+  button.addEventListener("click",()=>downloadIndividualPhoto(i,button));
+  host.appendChild(button);
+ }
+}
+
+async function downloadIndividualPhoto(index,button){
+ const status=document.getElementById("individualDownloadStatus");
+ const raw=rawCaptures[index];
+ if(!raw?.canvas){if(status)status.textContent="This photo is no longer available. Please retake the set.";return;}
+ if(button)button.disabled=true;
+ if(status)status.textContent="Preparing photo 0"+(index+1)+" in high resolution…";
+ try{
+  const sourceWidth=raw.canvas.width;
+  const outputWidth=Math.max(1020,sourceWidth);
+  const photoCanvas=renderFrameToCanvas(raw,userTransform,filter,outputWidth);
+  const blob=await new Promise((resolve,reject)=>{
+   photoCanvas.toBlob(result=>result?resolve(result):reject(new Error("Image export failed")),"image/jpeg",0.97);
+  });
+  const file=new File([blob],"MiniSnap-Photo-0"+(index+1)+".jpg",{type:"image/jpeg"});
+  await offerImageSave(file,status);
+  photoCanvas.width=1;photoCanvas.height=1;
+ }catch(e){
+  if(status)status.textContent="Could not prepare this photo. Please try again.";
+  console.error("MiniSnap individual photo save failed:",e);
+ }finally{if(button)button.disabled=false;}
 }
 
 async function edgeRequest(action,{method="GET",body=null,adminKey="",boothToken:token=""}={}){
